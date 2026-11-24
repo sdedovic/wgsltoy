@@ -154,10 +154,7 @@ sudo systemctl reload caddy
 - If anything fails, read the logs on the box with `journalctl -u wgsltoy -u anubis@wgsltoy -u caddy -f`.
 
 ## Later deploys
-Repeat steps 6 and 7 (7 only when there are new migrations), then:
-```bash
-ssh wgsltoy-staging 'sudo systemctl restart wgsltoy'
-```
+See [lightsail-deploy.md](lightsail-deploy.md).
 
 ## Still to do
 - Nightly `pg_dump` to S3.

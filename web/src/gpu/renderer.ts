@@ -170,7 +170,8 @@ export class ShaderRenderer {
 
   #resize(entry: ResizeObserverEntry): void {
     const max = this.#device.limits.maxTextureDimension2D;
-    const size = entry.devicePixelContentBoxSize[0];
+    // Safari leaves devicePixelContentBoxSize undefined, despite the DOM types
+    const size = (entry.devicePixelContentBoxSize as ResizeObserverSize[] | undefined)?.[0];
     const fallback = entry.contentBoxSize[0];
     const width = size?.inlineSize ?? (fallback?.inlineSize ?? 0) * devicePixelRatio;
     const height = size?.blockSize ?? (fallback?.blockSize ?? 0) * devicePixelRatio;
