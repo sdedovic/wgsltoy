@@ -20,11 +20,17 @@ export function ShaderEditor({ initialCode, onChange }: ShaderEditorProps) {
   const renderer = gpu.status === "ready" ? gpu.renderer : undefined;
   const [playing, setPlaying] = useState(true);
   const [resolution, setResolution] = useState<ResolutionSetting>("auto");
+  // the code last sent to the renderer; editing back to it counts as no change
+  const compiledRef = useRef<string>(null);
+  const [dirty, setDirty] = useState(true);
   usePageTop(rootRef);
 
   const editorRef = useCodeMirror(editorParentRef, initialCode, {
     onCompile: () => void compile(),
-    onChange,
+    onChange: (code) => {
+      setDirty(code !== compiledRef.current);
+      onChange(code);
+    },
   });
 
   const compile = useCallback(async () => {
@@ -32,7 +38,11 @@ export function ShaderEditor({ initialCode, onChange }: ShaderEditorProps) {
     if (renderer === undefined || view === null) {
       return;
     }
-    showDiagnostics(view, await renderer.compile(view.state.doc.toString()));
+    const code = view.state.doc.toString();
+    // set before awaiting, so edits made while compiling still mark the code as changed
+    compiledRef.current = code;
+    setDirty(false);
+    showDiagnostics(view, await renderer.compile(code));
   }, [editorRef, renderer]);
 
   useEffect(() => {
@@ -122,7 +132,11 @@ export function ShaderEditor({ initialCode, onChange }: ShaderEditorProps) {
       <div className={styles.code}>
         <div ref={editorParentRef} className={styles.editor} />
         <div className={styles.toolbar}>
-          <button type="button" onClick={() => void compile()} disabled={renderer === undefined}>
+          <button
+            type="button"
+            onClick={() => void compile()}
+            disabled={renderer === undefined || !dirty}
+          >
             <HammerIcon aria-hidden /> Compile <kbd>Ctrl+Enter</kbd>
           </button>
         </div>
