@@ -40,20 +40,6 @@ func (m *MockUserService) EXPECT() *MockUserServiceMockRecorder {
 	return m.recorder
 }
 
-// ConfirmVerification mocks base method.
-func (m *MockUserService) ConfirmVerification(ctx context.Context, token string) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ConfirmVerification", ctx, token)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// ConfirmVerification indicates an expected call of ConfirmVerification.
-func (mr *MockUserServiceMockRecorder) ConfirmVerification(ctx, token any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ConfirmVerification", reflect.TypeOf((*MockUserService)(nil).ConfirmVerification), ctx, token)
-}
-
 // Delete mocks base method.
 func (m *MockUserService) Delete(ctx context.Context, disposition ShaderDisposition) error {
 	m.ctrl.T.Helper()
@@ -66,20 +52,6 @@ func (m *MockUserService) Delete(ctx context.Context, disposition ShaderDisposit
 func (mr *MockUserServiceMockRecorder) Delete(ctx, disposition any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockUserService)(nil).Delete), ctx, disposition)
-}
-
-// DeleteStaleVerifications mocks base method.
-func (m *MockUserService) DeleteStaleVerifications(ctx context.Context) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteStaleVerifications", ctx)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// DeleteStaleVerifications indicates an expected call of DeleteStaleVerifications.
-func (mr *MockUserServiceMockRecorder) DeleteStaleVerifications(ctx any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteStaleVerifications", reflect.TypeOf((*MockUserService)(nil).DeleteStaleVerifications), ctx)
 }
 
 // GetCurrent mocks base method.
@@ -112,35 +84,6 @@ func (mr *MockUserServiceMockRecorder) GetProfile(ctx, username any) *gomock.Cal
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetProfile", reflect.TypeOf((*MockUserService)(nil).GetProfile), ctx, username)
 }
 
-// Login mocks base method.
-func (m *MockUserService) Login(ctx context.Context, username, password string) (Session, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Login", ctx, username, password)
-	ret0, _ := ret[0].(Session)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// Login indicates an expected call of Login.
-func (mr *MockUserServiceMockRecorder) Login(ctx, username, password any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Login", reflect.TypeOf((*MockUserService)(nil).Login), ctx, username, password)
-}
-
-// Logout mocks base method.
-func (m *MockUserService) Logout(ctx context.Context, sessionID SessionID) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Logout", ctx, sessionID)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// Logout indicates an expected call of Logout.
-func (mr *MockUserServiceMockRecorder) Logout(ctx, sessionID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Logout", reflect.TypeOf((*MockUserService)(nil).Logout), ctx, sessionID)
-}
-
 // Register mocks base method.
 func (m *MockUserService) Register(ctx context.Context, username, email, password, inviteCode string) error {
 	m.ctrl.T.Helper()
@@ -153,20 +96,6 @@ func (m *MockUserService) Register(ctx context.Context, username, email, passwor
 func (mr *MockUserServiceMockRecorder) Register(ctx, username, email, password, inviteCode any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Register", reflect.TypeOf((*MockUserService)(nil).Register), ctx, username, email, password, inviteCode)
-}
-
-// RequestVerification mocks base method.
-func (m *MockUserService) RequestVerification(ctx context.Context) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "RequestVerification", ctx)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// RequestVerification indicates an expected call of RequestVerification.
-func (mr *MockUserServiceMockRecorder) RequestVerification(ctx any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RequestVerification", reflect.TypeOf((*MockUserService)(nil).RequestVerification), ctx)
 }
 
 // Update mocks base method.

@@ -12,13 +12,15 @@ import (
 )
 
 type AuthController struct {
-	users domain.UserService
-	tmpl  *views.Templates
-	log   *zap.Logger
+	users         domain.UserService
+	auth          domain.AuthService
+	verifications domain.VerificationService
+	tmpl          *views.Templates
+	log           *zap.Logger
 }
 
-func NewAuthController(users domain.UserService, tmpl *views.Templates, log *zap.Logger) *AuthController {
-	return &AuthController{users, tmpl, log}
+func NewAuthController(users domain.UserService, auth domain.AuthService, verifications domain.VerificationService, tmpl *views.Templates, log *zap.Logger) *AuthController {
+	return &AuthController{users, auth, verifications, tmpl, log}
 }
 
 func (c *AuthController) Register(router *server.Router) {
@@ -87,7 +89,7 @@ func (c *AuthController) login(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	session, err := c.users.Login(r.Context(), req.Username, req.Password)
+	session, err := c.auth.Login(r.Context(), req.Username, req.Password)
 	if err != nil {
 		return server.WriteFormError(w, r, err, c.tmpl.Login, func(message string) any {
 			return loginPageData{Error: message}
@@ -111,7 +113,7 @@ func (c *AuthController) login(w http.ResponseWriter, r *http.Request) error {
 // @Router			/logout [post]
 func (c *AuthController) logout(w http.ResponseWriter, r *http.Request) error {
 	if cookie, err := r.Cookie("session"); err == nil {
-		_ = c.users.Logout(r.Context(), domain.SessionID(cookie.Value))
+		_ = c.auth.Logout(r.Context(), domain.SessionID(cookie.Value))
 	}
 	server.ClearSessionCookie(w)
 	if server.WantsJSON(r) {
@@ -209,7 +211,7 @@ func (c *AuthController) verifyEmail(w http.ResponseWriter, r *http.Request) err
 	if err := server.Decode(r, &req); err != nil {
 		return err
 	}
-	if err := c.users.ConfirmVerification(r.Context(), req.Token); err != nil {
+	if err := c.verifications.Confirm(r.Context(), req.Token); err != nil {
 		return err
 	}
 

@@ -74,6 +74,8 @@ CREATE INDEX idx_email_verifications_user_id_created_at ON email_verifications (
 
 The domain gets a `VerificationToken` entity and a `VerificationTokenRepository`: `Save`, `FindByTokenHash`, `CountByUserIDAndCreatedAtAfter`, and `DeleteByCreatedAtBefore`. `EmailVerification` is already the name of the status type.
 
+A `VerificationService` owns the tokens: `Issue`, `Send`, `Request`, `Confirm`, and `DeleteStale`. `UserService` calls `Issue` inside the register and email-change transactions, and `Send` after they commit.
+
 ### 2.3 Resend and rate limit
 
 While the status is `pending`, `/me` shows a "resend" button that sends `POST /me/verification`.
@@ -90,7 +92,7 @@ A goroutine started with the server's `fx` lifecycle runs hourly. It deletes row
 - A new infrastructure package, `internal/mail`, implements it twice, picked in `app/module.go` by `mail.provider`:
     - `log`, the dev default, writes the link to the zap logger.
     - `ses` calls Amazon SES's `SendEmail` API with `github.com/aws/aws-sdk-go-v2/service/sesv2`. The SDK reads its credentials and region from the standard `AWS_*` environment variables, and the sender comes from `mail.from` (`no-reply@wgsltoy.com`).
-- `UserService` sends the mail itself, in the request, right after the token row commits. That adds one SES API round trip to the request. Sending can't be handed to a worker, because only the token's hash is stored, and the raw token exists only during that request.
+- `VerificationService` sends the mail in the request, right after the token row commits. That adds one SES API round trip to the request. Sending can't be handed to a worker, because only the token's hash is stored, and the raw token exists only during that request.
 - Links are built from a new `app.url` setting, which defaults to `https://wgsltoy.com`, and is `http://localhost:8080` in dev. The request's host can't be used, since Anubis sits between Caddy and the app.
 - If sending fails, the error is logged and the request still succeeds. The user can resend from `/me`.
 

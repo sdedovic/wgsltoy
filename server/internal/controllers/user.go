@@ -9,12 +9,13 @@ import (
 )
 
 type UserController struct {
-	users domain.UserService
-	tmpl  *views.Templates
+	users         domain.UserService
+	verifications domain.VerificationService
+	tmpl          *views.Templates
 }
 
-func NewUserController(users domain.UserService, tmpl *views.Templates) *UserController {
-	return &UserController{users, tmpl}
+func NewUserController(users domain.UserService, verifications domain.VerificationService, tmpl *views.Templates) *UserController {
+	return &UserController{users, verifications, tmpl}
 }
 
 func (c *UserController) Register(router *server.Router) {
@@ -65,7 +66,7 @@ func (c *UserController) me(w http.ResponseWriter, r *http.Request) error {
 // @Security		SessionCookie
 // @Router			/me/verification [post]
 func (c *UserController) requestVerification(w http.ResponseWriter, r *http.Request) error {
-	if err := c.users.RequestVerification(r.Context()); err != nil {
+	if err := c.verifications.Request(r.Context()); err != nil {
 		return err
 	}
 

@@ -44,6 +44,7 @@ var Module = fx.Options(
 		newInviteCode,
 		newMailer,
 		newVerificationLink,
+		domain.NewVerificationService,
 		domain.NewUserService,
 		domain.NewShaderService,
 
@@ -92,11 +93,11 @@ func newVerificationLink(config Config) domain.VerificationLink {
 }
 
 // startVerificationCleanup deletes stale verification tokens once an hour, while the app runs.
-func startVerificationCleanup(lc fx.Lifecycle, users domain.UserService, log *zap.Logger) {
+func startVerificationCleanup(lc fx.Lifecycle, verifications domain.VerificationService, log *zap.Logger) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	cleanup := func() {
-		if err := users.DeleteStaleVerifications(ctx); err != nil && ctx.Err() == nil {
+		if err := verifications.DeleteStale(ctx); err != nil && ctx.Err() == nil {
 			log.Error("failed deleting stale verification tokens", zap.Error(err))
 		}
 	}
