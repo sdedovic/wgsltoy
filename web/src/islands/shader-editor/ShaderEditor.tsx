@@ -1,6 +1,7 @@
 import { ArrowCounterClockwiseIcon, HammerIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { showDiagnostics } from "../../editor/extensions.ts";
+import { RESOLUTION_SETTINGS, type ResolutionSetting } from "../../gpu/resolution.ts";
 import styles from "./ShaderEditor.module.css";
 import { useCodeMirror } from "./use-code-mirror.ts";
 import { usePageTop } from "./use-page-top.ts";
@@ -18,6 +19,7 @@ export function ShaderEditor({ initialCode, onChange }: ShaderEditorProps) {
   const gpu = useShaderRenderer(canvasRef);
   const renderer = gpu.status === "ready" ? gpu.renderer : undefined;
   const [playing, setPlaying] = useState(true);
+  const [resolution, setResolution] = useState<ResolutionSetting>("auto");
   usePageTop(rootRef);
 
   const editorRef = useCodeMirror(editorParentRef, initialCode, {
@@ -45,6 +47,12 @@ export function ShaderEditor({ initialCode, onChange }: ShaderEditorProps) {
       renderer.clock.play();
     }
     setPlaying(renderer.clock.playing);
+  };
+
+  const changeResolution = (setting: ResolutionSetting) => {
+    if (renderer === undefined) return;
+    renderer.setResolution(setting);
+    setResolution(setting);
   };
 
   // pointer positions are in CSS pixels, the shader works in device pixels
@@ -94,6 +102,21 @@ export function ShaderEditor({ initialCode, onChange }: ShaderEditorProps) {
           >
             <ArrowCounterClockwiseIcon aria-hidden />
           </button>
+          <select
+            value={String(resolution)}
+            onChange={(e) => {
+              changeResolution(RESOLUTION_SETTINGS[e.currentTarget.selectedIndex] ?? "auto");
+            }}
+            disabled={renderer === undefined}
+            aria-label="Resolution"
+            title="Resolution"
+          >
+            {RESOLUTION_SETTINGS.map((setting) => (
+              <option key={setting} value={String(setting)}>
+                {resolutionLabel(setting)}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
       <div className={styles.code}>
@@ -106,6 +129,10 @@ export function ShaderEditor({ initialCode, onChange }: ShaderEditorProps) {
       </div>
     </div>
   );
+}
+
+function resolutionLabel(setting: ResolutionSetting): string {
+  return setting === "auto" ? "Auto" : `${String(setting)}×`;
 }
 
 function NoWebGpu() {

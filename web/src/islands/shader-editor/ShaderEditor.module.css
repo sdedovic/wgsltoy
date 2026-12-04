@@ -60,7 +60,8 @@
   height: var(--toolbar-height);
   flex-shrink: 0;
 
-  & button {
+  & button,
+  & select {
     height: 100%;
     display: inline-flex;
     align-items: center;

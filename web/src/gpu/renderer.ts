@@ -3,6 +3,14 @@ import { hasErrors, toDiagnostics, type ShaderDiagnostic } from "../shader/diagn
 import { INPUTS_BYTE_SIZE, packInputs } from "../shader/inputs.ts";
 import { Mouse } from "../shader/mouse.ts";
 import { buildProgram, FRAGMENT_ENTRY_POINT, VERTEX_ENTRY_POINT } from "../shader/program.ts";
+import { AdaptiveScale, budgetScale, type ResolutionSetting } from "./resolution.ts";
+
+// frames are capped at 60fps, on faster displays too. rAF timestamps jitter, so a frame up to SLACK early counts
+const FRAME_MS = 1000 / 60;
+const FRAME_SLACK_MS = 2;
+// frames submitted but not finished on the GPU. Safari keeps firing rAF when the GPU falls behind, so without a
+// limit frames queue up, the whole device slows, and the gaps between frames don't show the shader is slow
+const MAX_FRAMES_IN_FLIGHT = 2;
 
 export class WebGpuUnavailableError extends Error {
   override name = "WebGpuUnavailableError";
@@ -29,8 +37,14 @@ export class ShaderRenderer {
   readonly #inputsBuffer: GPUBuffer;
   readonly #inputs = new ArrayBuffer(INPUTS_BYTE_SIZE);
   readonly #resizeObserver: ResizeObserver;
+  readonly #adaptive = new AdaptiveScale();
+  #resolution: ResolutionSetting = "auto";
+  // the canvas's size in device pixels, before scaling; undefined until first measured
+  #fullSize: readonly [number, number] | undefined;
   #pipeline: GPURenderPipeline | undefined;
   #frameRequest: number | undefined;
+  #lastFrameMs: number | undefined;
+  #framesInFlight = 0;
   #disposed = false;
 
   static async create(
@@ -111,6 +125,7 @@ export class ShaderRenderer {
     if (hasErrors(diagnostics) || this.#disposed) {
       return diagnostics;
     }
+    this.#adaptive.clear();
 
     this.#pipeline = await this.#device.createRenderPipelineAsync({
       layout: this.#layout,
@@ -120,6 +135,18 @@ export class ShaderRenderer {
     });
     this.#requestFrame();
     return diagnostics;
+  }
+
+  get resolution(): ResolutionSetting {
+    return this.#resolution;
+  }
+
+  setResolution(setting: ResolutionSetting): void {
+    this.#resolution = setting;
+    if (setting === "auto" && this.#fullSize !== undefined) {
+      this.#adaptive.restart(budgetScale(...this.#fullSize));
+    }
+    this.#applySize();
   }
 
   dispose(): void {
@@ -135,10 +162,26 @@ export class ShaderRenderer {
     if (this.#frameRequest === undefined && !this.#disposed) {
       this.#frameRequest = requestAnimationFrame((now) => {
         this.#frameRequest = undefined;
-        this.#render(now);
+        if (this.#framesInFlight < MAX_FRAMES_IN_FLIGHT && this.#frameDue(now)) {
+          this.#render(now);
+        }
         this.#requestFrame();
       });
     }
+  }
+
+  /**
+   * Whether a frame at `nowMs` keeps to the cap. The last frame's time advances by whole frames, so a 144Hz
+   * display averages 60fps rather than rounding down to 48, but never falls more than a frame behind.
+   */
+  #frameDue(nowMs: number): boolean {
+    const last = this.#lastFrameMs;
+    if (last !== undefined && nowMs - last < FRAME_MS - FRAME_SLACK_MS) {
+      return false;
+    }
+    this.#lastFrameMs =
+      last === undefined ? nowMs : Math.min(nowMs, Math.max(nowMs - FRAME_MS, last + FRAME_MS));
+    return true;
   }
 
   #render(nowMs: number): void {
@@ -166,16 +209,37 @@ export class ShaderRenderer {
     pass.draw(3);
     pass.end();
     this.#device.queue.submit([encoder.finish()]);
+    this.#framesInFlight += 1;
+    void this.#device.queue.onSubmittedWorkDone().finally(() => {
+      this.#framesInFlight -= 1;
+    });
+
+    if (this.#resolution === "auto" && this.#adaptive.frame(nowMs)) {
+      this.#applySize();
+    }
   }
 
   #resize(entry: ResizeObserverEntry): void {
-    const max = this.#device.limits.maxTextureDimension2D;
     // Safari leaves devicePixelContentBoxSize undefined, despite the DOM types
     const size = (entry.devicePixelContentBoxSize as ResizeObserverSize[] | undefined)?.[0];
     const fallback = entry.contentBoxSize[0];
     const width = size?.inlineSize ?? (fallback?.inlineSize ?? 0) * devicePixelRatio;
     const height = size?.blockSize ?? (fallback?.blockSize ?? 0) * devicePixelRatio;
-    this.#canvas.width = Math.max(1, Math.min(Math.round(width), max));
-    this.#canvas.height = Math.max(1, Math.min(Math.round(height), max));
+    if (this.#fullSize === undefined) {
+      this.#adaptive.restart(budgetScale(width, height));
+    }
+    this.#fullSize = [width, height];
+    this.#applySize();
+  }
+
+  #applySize(): void {
+    if (this.#fullSize === undefined) {
+      return;
+    }
+    const max = this.#device.limits.maxTextureDimension2D;
+    const scale = this.#resolution === "auto" ? this.#adaptive.value : this.#resolution;
+    const [width, height] = this.#fullSize;
+    this.#canvas.width = Math.max(1, Math.min(Math.round(width * scale), max));
+    this.#canvas.height = Math.max(1, Math.min(Math.round(height * scale), max));
   }
 }
