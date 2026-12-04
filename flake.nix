@@ -74,6 +74,8 @@
             pkgs.golangci-lint
             nodejs
             pkgs.watchexec
+            pkgs.terraform
+            pkgs.awscli2
           ];
         };
       }
