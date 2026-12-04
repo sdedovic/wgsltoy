@@ -1,0 +1,33 @@
+{{define "title"}}{{.Shader.Name}} &middot; WGSL Toy{{end}}
+{{define "head"}}{{vite "src/editor.tsx"}}{{end}}
+{{define "content"}}
+<h1>{{.Shader.Name}}</h1>
+{{with .Shader.Author}}<p>by <a href="{{userURL .Username}}">{{.Username}}</a></p>{{end}}
+{{if .Shader.Description}}<p>{{.Shader.Description}}</p>{{end}}
+<div data-island="shader-editor" data-source="shader-content"></div>
+{{/* submitted with editor-form, when there is one */}}
+<textarea id="shader-content" name="content" form="editor-form" hidden>{{.Shader.Content}}</textarea>
+{{if .CanEdit}}
+<form id="editor-form" action="{{shaderURL .Shader.ID}}" data-method="PUT">
+    <div>
+        <label>Name<br><input name="name" value="{{.Shader.Name}}" required></label>
+    </div>
+    <div>
+        <label>Visibility<br>
+        <select name="visibility">
+            <option value="public" {{if eq (print .Shader.Visibility) "public"}}selected{{end}}>public</option>
+            <option value="unlisted" {{if eq (print .Shader.Visibility) "unlisted"}}selected{{end}}>unlisted</option>
+            <option value="private" {{if eq (print .Shader.Visibility) "private"}}selected{{end}}>private</option>
+        </select>
+        </label>
+    </div>
+    <div>
+        <label>Description<br><textarea name="description">{{.Shader.Description}}</textarea></label>
+    </div>
+    <button type="submit">save</button>
+</form>
+<form action="{{shaderURL .Shader.ID}}" data-method="DELETE" data-redirect="{{homeURL}}" data-confirm="Delete this shader? This can't be undone.">
+    <button type="submit">delete</button>
+</form>
+{{end}}
+{{end}}

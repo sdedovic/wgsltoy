@@ -1,0 +1,20 @@
+{{define "content"}}
+<h1>Register</h1>
+{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+<form method="post" action="{{registerURL}}">
+    <div>
+        <label>Username<br><input name="username" required autofocus></label>
+    </div>
+    <div>
+        <label>Email<br><input name="email" type="email" required></label>
+    </div>
+    <div>
+        <label>Password<br><input name="password" type="password" required></label>
+    </div>
+    <div>
+        <label>Invite code<br><input name="inviteCode" autocomplete="off"></label>
+    </div>
+    <button type="submit">register</button>
+    <a href="{{loginURL}}">already have an account?</a>
+</form>
+{{end}}

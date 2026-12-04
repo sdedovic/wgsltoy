@@ -1,0 +1,8 @@
+{{define "content"}}
+<h1>{{.Profile.Username}}</h1>
+{{if .Profile.Private}}
+<p>This profile is private.</p>
+{{else}}
+<p>Member since {{.Profile.CreatedAt.Format "January 2006"}}</p>
+{{end}}
+{{end}}
