@@ -2,7 +2,6 @@
 name: NNN-Title
 title: Title
 created: YYYY-MM-DD
-pr: https://github.com/sdedovic/wgsltoy/pull/<PR>
 depends_on: []
 supersedes: []
 ---

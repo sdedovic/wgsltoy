@@ -12,7 +12,6 @@ For example, `name: 012-Monorepo` is the file `012-Monorepo.md`, and its heading
 
 Each ADR starts with YAML frontmatter containing:
 - `name`, `title`, and `created`
-- a link to its PR
 - the ADRs it `depends_on` or `supersedes`
 
 ## Lifecycle
