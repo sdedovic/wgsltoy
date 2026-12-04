@@ -130,6 +130,14 @@ deploy-check:
 deploy: deploy-check test web-build
     #!/usr/bin/env bash
     set -euo pipefail
+    # unlock the SSH key once for every ssh and rsync below; start a temporary agent if there's none
+    agent=0
+    ssh-add -l >/dev/null 2>&1 || agent=$?
+    if [ "$agent" -eq 2 ]; then
+      eval "$(ssh-agent -s)" >/dev/null
+      trap 'ssh-agent -k >/dev/null' EXIT
+    fi
+    [ "$agent" -eq 0 ] || ssh-add
     (cd server && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o ../bin/wgsltoy ./cmd/wgsltoy)
     rsync -av --delete bin/wgsltoy server/application.yaml {{ deploy_host }}:/tmp/wgsltoy/
     rsync -av --delete web/templates web/dist {{ deploy_host }}:/tmp/wgsltoy/web/
