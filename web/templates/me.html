@@ -18,6 +18,14 @@
     </div>
     <button type="submit">save</button>
 </form>
+{{if eq (print .Principal.User.EmailVerification) "pending"}}
+<form action="{{meVerificationURL}}" data-method="POST" data-redirect="{{meURL}}?verification=sent">
+    <p>
+        {{if .VerificationSent}}Verification email sent to {{.Principal.User.Email}}.{{else}}Your email isn't verified yet.{{end}}
+        <button type="submit">resend verification email</button>
+    </p>
+</form>
+{{end}}
 
 <hr>
 <h2>My Shaders</h2>

@@ -9,11 +9,11 @@ import (
 )
 
 type ShaderController struct {
-	shaders *domain.ShaderService
+	shaders domain.ShaderService
 	tmpl    *views.Templates
 }
 
-func NewShaderController(shaders *domain.ShaderService, tmpl *views.Templates) *ShaderController {
+func NewShaderController(shaders domain.ShaderService, tmpl *views.Templates) *ShaderController {
 	return &ShaderController{shaders, tmpl}
 }
 

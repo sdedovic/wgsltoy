@@ -1,5 +1,6 @@
 {{define "content"}}
 <h1>Login</h1>
+{{if .Notice}}<p role="status">{{.Notice}}</p>{{end}}
 {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
 <form method="post" action="{{loginURL}}">
     <div>

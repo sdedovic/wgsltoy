@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"path/filepath"
+	"time"
 
 	"go.uber.org/fx"
 	"go.uber.org/fx/fxevent"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/sdedovic/wgsltoy/internal/controllers"
 	"github.com/sdedovic/wgsltoy/internal/domain"
+	"github.com/sdedovic/wgsltoy/internal/mail"
 	"github.com/sdedovic/wgsltoy/internal/persistence"
 	"github.com/sdedovic/wgsltoy/internal/security"
 	"github.com/sdedovic/wgsltoy/internal/server"
@@ -33,11 +36,15 @@ var Module = fx.Options(
 		persistence.NewShaderRepository,
 		persistence.NewAuthRepository,
 		persistence.NewSessionRepository,
+		persistence.NewVerificationTokenRepository,
 		fx.Annotate(security.NewArgon2Hasher, fx.As(new(domain.PasswordHasher))),
 		domain.NewAuthService,
 		server.NewAuthMiddleware,
 
 		newInviteCode,
+		newMailer,
+		newVerificationLink,
+		domain.NewVerificationService,
 		domain.NewUserService,
 		domain.NewShaderService,
 
@@ -54,6 +61,7 @@ var Module = fx.Options(
 	),
 
 	fx.Invoke(func(*http.Server) {}),
+	fx.Invoke(startVerificationCleanup),
 )
 
 // Controllers are collected as a group, so server doesn't need to import controllers.
@@ -67,6 +75,60 @@ func newPgClient(lc fx.Lifecycle, config Config) (persistence.PgClient, error) {
 
 func newInviteCode(config Config) domain.InviteCode {
 	return domain.InviteCode(config.InviteCode)
+}
+
+func newMailer(config Config, log *zap.Logger) (domain.Mailer, error) {
+	tmpl, err := mail.NewTemplates(filepath.Join(config.TemplateDir, "mail"), config.SiteURL)
+	if err != nil {
+		return nil, err
+	}
+	if config.MailProvider == "ses" {
+		return mail.NewSESMailer(context.Background(), config.MailFrom, tmpl)
+	}
+	return mail.NewLogMailer(tmpl, log), nil
+}
+
+func newVerificationLink(config Config) domain.VerificationLink {
+	return controllers.VerificationLink(config.SiteURL)
+}
+
+// startVerificationCleanup deletes stale verification tokens once an hour, while the app runs.
+func startVerificationCleanup(lc fx.Lifecycle, verifications domain.VerificationService, log *zap.Logger) {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	cleanup := func() {
+		if err := verifications.DeleteStale(ctx); err != nil && ctx.Err() == nil {
+			log.Error("failed deleting stale verification tokens", zap.Error(err))
+		}
+	}
+
+	lc.Append(fx.Hook{
+		OnStart: func(context.Context) error {
+			go func() {
+				defer close(done)
+				ticker := time.NewTicker(time.Hour)
+				defer ticker.Stop()
+				for {
+					cleanup()
+					select {
+					case <-ctx.Done():
+						return
+					case <-ticker.C:
+					}
+				}
+			}()
+			return nil
+		},
+		OnStop: func(stopCtx context.Context) error {
+			cancel()
+			select {
+			case <-done:
+				return nil
+			case <-stopCtx.Done():
+				return stopCtx.Err()
+			}
+		},
+	})
 }
 
 func newVite(config Config) (*views.Vite, error) {
