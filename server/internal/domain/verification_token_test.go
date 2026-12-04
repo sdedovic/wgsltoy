@@ -28,7 +28,7 @@ type verificationMocks struct {
 	repo          *MockUserRepository
 	verifications *MockVerificationTokenRepository
 	mailer        *MockMailer
-	service       *UserService
+	service       UserService
 }
 
 func newVerificationMocks(t *testing.T) verificationMocks {

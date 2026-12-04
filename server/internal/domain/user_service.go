@@ -1,3 +1,5 @@
+//go:generate go tool mockgen -source=$GOFILE -destination=mock_$GOFILE -package=$GOPACKAGE
+
 package domain
 
 import (
@@ -29,7 +31,24 @@ func NewShaderDisposition(s string) (ShaderDisposition, error) {
 	}
 }
 
-type UserService struct {
+type UserService interface {
+	Register(ctx context.Context, username string, email string, password string, inviteCode string) error
+	Login(ctx context.Context, username string, password string) (Session, error)
+	Logout(ctx context.Context, sessionID SessionID) error
+	GetCurrent(ctx context.Context) (User, error)
+	GetProfile(ctx context.Context, username string) (Profile, error)
+	Update(ctx context.Context, cmd UpdateUserCommand) (User, error)
+	Delete(ctx context.Context, disposition ShaderDisposition) error
+	// RequestVerification mails the signed in user a new verification link.
+	RequestVerification(ctx context.Context) error
+	// ConfirmVerification verifies the email a link was sent to. It doesn't need a session, since the
+	// token proves the link was opened from that inbox.
+	ConfirmVerification(ctx context.Context, token string) error
+	// DeleteStaleVerifications removes verifications that have expired and left every rate limit window.
+	DeleteStaleVerifications(ctx context.Context) error
+}
+
+type userService struct {
 	repo          UserRepository
 	shaders       ShaderRepository
 	tx            Transactor
@@ -45,12 +64,14 @@ type UserService struct {
 	dummyHash func() (string, error)
 }
 
+var _ UserService = (*userService)(nil)
+
 func NewUserService(repo UserRepository, shaders ShaderRepository, tx Transactor, hasher PasswordHasher, sessions SessionRepository, invite InviteCode,
-	verifications VerificationTokenRepository, mailer Mailer, link VerificationLink, log *zap.Logger) *UserService {
+	verifications VerificationTokenRepository, mailer Mailer, link VerificationLink, log *zap.Logger) UserService {
 	dummyHash := sync.OnceValues(func() (string, error) {
 		return hasher.Hash("dummy-password-for-unknown-users")
 	})
-	return &UserService{repo, shaders, tx, hasher, sessions, invite, verifications, mailer, link, log, dummyHash}
+	return &userService{repo, shaders, tx, hasher, sessions, invite, verifications, mailer, link, log, dummyHash}
 }
 
 type UpdateUserCommand struct {
@@ -59,7 +80,7 @@ type UpdateUserCommand struct {
 	Visibility string
 }
 
-func (s *UserService) Register(ctx context.Context, username string, email string, password string, inviteCode string) error {
+func (s *userService) Register(ctx context.Context, username string, email string, password string, inviteCode string) error {
 	// checked first, so without a code nothing else about registering can be learned
 	if !s.invite.Accepts(inviteCode) {
 		return ErrBadInviteCode
@@ -109,7 +130,7 @@ func (s *UserService) Register(ctx context.Context, username string, email strin
 	return nil
 }
 
-func (s *UserService) Login(ctx context.Context, username string, password string) (Session, error) {
+func (s *userService) Login(ctx context.Context, username string, password string) (Session, error) {
 	if len(username) == 0 {
 		return Session{}, NewValidationError("Field 'username' is required!")
 	}
@@ -147,7 +168,7 @@ func (s *UserService) Login(ctx context.Context, username string, password strin
 }
 
 // verifyDummy spends the same time as checking a real password, then fails the login.
-func (s *UserService) verifyDummy(password string) error {
+func (s *userService) verifyDummy(password string) error {
 	hash, err := s.dummyHash()
 	if err != nil {
 		return fmt.Errorf("failed hashing dummy password: %w", err)
@@ -158,11 +179,11 @@ func (s *UserService) verifyDummy(password string) error {
 	return ErrBadLogin
 }
 
-func (s *UserService) Logout(ctx context.Context, sessionID SessionID) error {
+func (s *userService) Logout(ctx context.Context, sessionID SessionID) error {
 	return s.sessions.DeleteByID(ctx, sessionID)
 }
 
-func (s *UserService) GetCurrent(ctx context.Context) (User, error) {
+func (s *userService) GetCurrent(ctx context.Context) (User, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return User{}, ErrUnauthorized
@@ -170,7 +191,7 @@ func (s *UserService) GetCurrent(ctx context.Context) (User, error) {
 	return principal.User, nil
 }
 
-func (s *UserService) GetProfile(ctx context.Context, username string) (Profile, error) {
+func (s *userService) GetProfile(ctx context.Context, username string) (Profile, error) {
 	if len(username) == 0 {
 		return Profile{}, ErrNotFound
 	}
@@ -184,7 +205,7 @@ func (s *UserService) GetProfile(ctx context.Context, username string) (Profile,
 	return user.ProfileFor(principal), nil
 }
 
-func (s *UserService) Update(ctx context.Context, cmd UpdateUserCommand) (User, error) {
+func (s *userService) Update(ctx context.Context, cmd UpdateUserCommand) (User, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return User{}, ErrUnauthorized
@@ -236,8 +257,7 @@ func (s *UserService) Update(ctx context.Context, cmd UpdateUserCommand) (User, 
 	return user, nil
 }
 
-// RequestVerification mails the signed in user a new verification link.
-func (s *UserService) RequestVerification(ctx context.Context) error {
+func (s *userService) RequestVerification(ctx context.Context) error {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return ErrUnauthorized
@@ -255,9 +275,7 @@ func (s *UserService) RequestVerification(ctx context.Context) error {
 	return nil
 }
 
-// ConfirmVerification verifies the email a link was sent to. It doesn't need a session, since the
-// token proves the link was opened from that inbox.
-func (s *UserService) ConfirmVerification(ctx context.Context, token string) error {
+func (s *userService) ConfirmVerification(ctx context.Context, token string) error {
 	if len(token) == 0 {
 		return NewValidationError("Field 'token' is required!")
 	}
@@ -294,13 +312,12 @@ func (s *UserService) ConfirmVerification(ctx context.Context, token string) err
 	})
 }
 
-// DeleteStaleVerifications removes verifications that have expired and left every rate limit window.
-func (s *UserService) DeleteStaleVerifications(ctx context.Context) error {
+func (s *userService) DeleteStaleVerifications(ctx context.Context) error {
 	return s.verifications.DeleteByCreatedAtBefore(ctx, time.Now().Add(-verificationRetention))
 }
 
 // mintVerification saves a new verification for the user's email, and returns its raw token.
-func (s *UserService) mintVerification(ctx context.Context, user User, now time.Time) (string, error) {
+func (s *userService) mintVerification(ctx context.Context, user User, now time.Time) (string, error) {
 	burst, err := s.verifications.CountByUserIDAndCreatedAtAfter(ctx, user.ID, now.Add(-verificationBurstWindow))
 	if err != nil {
 		return "", err
@@ -324,13 +341,13 @@ func (s *UserService) mintVerification(ctx context.Context, user User, now time.
 }
 
 // sendVerification mails the link. A failure is only logged, since the user can resend from their account.
-func (s *UserService) sendVerification(ctx context.Context, user User, token string) {
+func (s *userService) sendVerification(ctx context.Context, user User, token string) {
 	if err := s.mailer.SendVerification(ctx, user.Email, user.Username, s.link(token)); err != nil {
 		s.log.Error("failed sending verification email", zap.String("user_id", string(user.ID)), zap.Error(err))
 	}
 }
 
-func (s *UserService) Delete(ctx context.Context, disposition ShaderDisposition) error {
+func (s *userService) Delete(ctx context.Context, disposition ShaderDisposition) error {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return ErrUnauthorized

@@ -12,12 +12,12 @@ import (
 )
 
 type AuthController struct {
-	users *domain.UserService
+	users domain.UserService
 	tmpl  *views.Templates
 	log   *zap.Logger
 }
 
-func NewAuthController(users *domain.UserService, tmpl *views.Templates, log *zap.Logger) *AuthController {
+func NewAuthController(users domain.UserService, tmpl *views.Templates, log *zap.Logger) *AuthController {
 	return &AuthController{users, tmpl, log}
 }
 

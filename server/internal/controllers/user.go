@@ -9,11 +9,11 @@ import (
 )
 
 type UserController struct {
-	users *domain.UserService
+	users domain.UserService
 	tmpl  *views.Templates
 }
 
-func NewUserController(users *domain.UserService, tmpl *views.Templates) *UserController {
+func NewUserController(users domain.UserService, tmpl *views.Templates) *UserController {
 	return &UserController{users, tmpl}
 }
 

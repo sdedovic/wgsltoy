@@ -1,3 +1,5 @@
+//go:generate go tool mockgen -source=$GOFILE -destination=mock_$GOFILE -package=$GOPACKAGE
+
 package domain
 
 import (
@@ -5,12 +7,25 @@ import (
 	"time"
 )
 
-type ShaderService struct {
+type ShaderService interface {
+	Create(ctx context.Context, cmd CreateShaderCommand) (Shader, error)
+	Get(ctx context.Context, id ShaderID) (Shader, error)
+	Update(ctx context.Context, id ShaderID, cmd UpdateShaderCommand) (Shader, error)
+	Delete(ctx context.Context, id ShaderID) error
+	ListMine(ctx context.Context) ([]ShaderSummary, error)
+	ListPublic(ctx context.Context) ([]ShaderSummary, error)
+	// ListRandomPublic picks up to n public shaders at random, with their content so they can be previewed.
+	ListRandomPublic(ctx context.Context, n int) ([]Shader, error)
+}
+
+type shaderService struct {
 	repo ShaderRepository
 }
 
-func NewShaderService(repo ShaderRepository) *ShaderService {
-	return &ShaderService{repo}
+var _ ShaderService = (*shaderService)(nil)
+
+func NewShaderService(repo ShaderRepository) ShaderService {
+	return &shaderService{repo}
 }
 
 type CreateShaderCommand struct {
@@ -29,7 +44,7 @@ type UpdateShaderCommand struct {
 	Content     string
 }
 
-func (s *ShaderService) Create(ctx context.Context, cmd CreateShaderCommand) (Shader, error) {
+func (s *shaderService) Create(ctx context.Context, cmd CreateShaderCommand) (Shader, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return Shader{}, ErrUnauthorized
@@ -76,7 +91,7 @@ func (s *ShaderService) Create(ctx context.Context, cmd CreateShaderCommand) (Sh
 	return shader, nil
 }
 
-func (s *ShaderService) Get(ctx context.Context, id ShaderID) (Shader, error) {
+func (s *shaderService) Get(ctx context.Context, id ShaderID) (Shader, error) {
 	shader, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		return Shader{}, err
@@ -89,7 +104,7 @@ func (s *ShaderService) Get(ctx context.Context, id ShaderID) (Shader, error) {
 	return shader, nil
 }
 
-func (s *ShaderService) Update(ctx context.Context, id ShaderID, cmd UpdateShaderCommand) (Shader, error) {
+func (s *shaderService) Update(ctx context.Context, id ShaderID, cmd UpdateShaderCommand) (Shader, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return Shader{}, ErrUnauthorized
@@ -134,7 +149,7 @@ func (s *ShaderService) Update(ctx context.Context, id ShaderID, cmd UpdateShade
 	return shader, nil
 }
 
-func (s *ShaderService) Delete(ctx context.Context, id ShaderID) error {
+func (s *shaderService) Delete(ctx context.Context, id ShaderID) error {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return ErrUnauthorized
@@ -145,7 +160,7 @@ func (s *ShaderService) Delete(ctx context.Context, id ShaderID) error {
 	return s.repo.DeleteByIDAndOwner(ctx, id, principal.User.ID)
 }
 
-func (s *ShaderService) ListMine(ctx context.Context) ([]ShaderSummary, error) {
+func (s *shaderService) ListMine(ctx context.Context) ([]ShaderSummary, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, ErrUnauthorized
@@ -153,11 +168,10 @@ func (s *ShaderService) ListMine(ctx context.Context) ([]ShaderSummary, error) {
 	return s.repo.FindTop100ByCreatedByOrderByUpdatedAtDesc(ctx, principal.User.ID)
 }
 
-func (s *ShaderService) ListPublic(ctx context.Context) ([]ShaderSummary, error) {
+func (s *shaderService) ListPublic(ctx context.Context) ([]ShaderSummary, error) {
 	return s.repo.FindTop100PublicOrderByUpdatedAtDesc(ctx)
 }
 
-// ListRandomPublic picks up to n public shaders at random, with their content so they can be previewed.
-func (s *ShaderService) ListRandomPublic(ctx context.Context, n int) ([]Shader, error) {
+func (s *shaderService) ListRandomPublic(ctx context.Context, n int) ([]Shader, error) {
 	return s.repo.FindRandomPublic(ctx, n)
 }

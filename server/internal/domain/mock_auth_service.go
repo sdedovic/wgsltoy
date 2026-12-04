@@ -80,16 +80,16 @@ func (m *MockAuthService) EXPECT() *MockAuthServiceMockRecorder {
 }
 
 // Authenticate mocks base method.
-func (m *MockAuthService) Authenticate(ctx context.Context, token string) (Principal, error) {
+func (m *MockAuthService) Authenticate(ctx context.Context, sessionID string) (Principal, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Authenticate", ctx, token)
+	ret := m.ctrl.Call(m, "Authenticate", ctx, sessionID)
 	ret0, _ := ret[0].(Principal)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Authenticate indicates an expected call of Authenticate.
-func (mr *MockAuthServiceMockRecorder) Authenticate(ctx, token any) *gomock.Call {
+func (mr *MockAuthServiceMockRecorder) Authenticate(ctx, sessionID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Authenticate", reflect.TypeOf((*MockAuthService)(nil).Authenticate), ctx, token)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Authenticate", reflect.TypeOf((*MockAuthService)(nil).Authenticate), ctx, sessionID)
 }
