@@ -22,7 +22,7 @@ Both should be `no`, which is the Lightsail default.
 ## 0. In the Lightsail console
 - Attach a static IP to the instance.
 - Networking → Firewall: allow 22, 80 and 443 only.
-- DNS: point an A record for `staging.wgsltoy.com` at the static IP. Do this now, because Caddy needs the record in
+- DNS: point A records for `wgsltoy.com` and `staging.wgsltoy.com` at the static IP. Do this now, because Caddy needs the records in
   place before it can get a certificate. Check with `dig +short staging.wgsltoy.com`.
 
 ## 1. Base system (on the box)
@@ -135,18 +135,13 @@ sudo systemctl daemon-reload && sudo systemctl enable --now wgsltoy
 curl -s localhost:8080/health
 ```
 
-## 9. Caddy configuration (on the box)
+## 9. Caddy configuration
+From the repo, copy up [`deploy/Caddyfile`](../deploy/Caddyfile), check it, and load it:
 ```bash
-sudo tee /etc/caddy/Caddyfile <<'EOF'
-staging.wgsltoy.com {
-    encode zstd gzip
-    reverse_proxy 127.0.0.1:8923 {
-        header_up X-Real-Ip {remote_host}
-    }
-}
-EOF
-
-sudo systemctl reload caddy
+rsync -av deploy/Caddyfile wgsltoy-staging:/tmp/Caddyfile
+ssh wgsltoy-staging 'caddy validate --adapter caddyfile --config /tmp/Caddyfile \
+  && sudo install -m 644 /tmp/Caddyfile /etc/caddy/Caddyfile \
+  && sudo systemctl reload caddy'
 ```
 
 ## 10. Check it works

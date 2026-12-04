@@ -3,6 +3,8 @@
 Deploys the current checkout to `wgsltoy-staging`. Assumes the box was set up with [lightsail-setup.md](lightsail-setup.md).
 Commands run on your machine, from the repo root, unless marked "on the box".
 
+`just deploy` runs every step below except 4: it pauses before the swap so you can migrate first.
+
 ## 1. Check
 ```bash
 git status    # deploy committed code only
@@ -19,6 +21,7 @@ cd server && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o ../bin/wgsltoy ./
 ```bash
 rsync -av --delete bin/wgsltoy server/application.yaml wgsltoy-staging:/tmp/wgsltoy/
 rsync -av --delete web/templates web/dist wgsltoy-staging:/tmp/wgsltoy/web/
+rsync -av deploy/Caddyfile wgsltoy-staging:/tmp/Caddyfile
 ```
 `--delete` drops files from earlier deploys, such as old hashed assets in `web/dist`.
 
@@ -44,9 +47,13 @@ Migrations run before the new code starts, so the old code briefly runs against 
 ```bash
 ssh wgsltoy-staging 'sudo rsync -a --delete /opt/wgsltoy/ /opt/wgsltoy.prev/ \
   && sudo rsync -a --delete /tmp/wgsltoy/ /opt/wgsltoy/ \
-  && sudo systemctl restart wgsltoy'
+  && sudo systemctl restart wgsltoy \
+  && caddy validate --adapter caddyfile --config /tmp/Caddyfile \
+  && sudo install -m 644 /tmp/Caddyfile /etc/caddy/Caddyfile \
+  && sudo systemctl reload caddy'
 ```
-The first `rsync` keeps the running version in `/opt/wgsltoy.prev` for rollback.
+The first `rsync` keeps the running version in `/opt/wgsltoy.prev` for rollback. The Caddyfile isn't kept, so a rollback leaves
+the new one in place. Caddy reloads gracefully, so open connections aren't dropped.
 
 ## 6. Verify
 ```bash

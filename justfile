@@ -1,4 +1,5 @@
 dev_database_url := 'postgres://postgres:postgres@localhost:5432/default?sslmode=disable'
+deploy_host := 'wgsltoy-staging'
 
 # list recipes
 default:
@@ -49,7 +50,7 @@ openapi:
 
 # format the server and frontend
 [group('format')]
-fmt: server-fmt web-fmt
+fmt: server-fmt web-fmt tf-fmt
 
 # format the server
 [group('format')]
@@ -62,6 +63,12 @@ server-fmt:
 [working-directory('web')]
 web-fmt:
     npm run format
+
+# format the terraform
+[group('format')]
+[working-directory('terraform')]
+tf-fmt:
+    terraform fmt
 
 # run the server and Vite with hot reload; the server restarts on Go and config changes
 [group('dev')]
@@ -100,6 +107,43 @@ web-build:
 [group('build')]
 bundle:
     nix build .#bundle
+
+# show infrastructure changes; extra args go to terraform
+[group('infra')]
+[working-directory('terraform')]
+tf-plan *args:
+    terraform plan {{ args }}
+
+# apply infrastructure changes; extra args go to terraform
+[group('infra')]
+[working-directory('terraform')]
+tf-apply *args:
+    terraform apply {{ args }}
+
+# fail if there are uncommitted changes
+[group('deploy')]
+deploy-check:
+    @test -z "$(git status --porcelain)" || { echo 'uncommitted changes; deploy committed code only' >&2; exit 1; }
+
+# test, build, and deploy to the box, following docs/lightsail-deploy.md; pauses for migrations before the swap
+[group('deploy')]
+deploy: deploy-check test web-build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    (cd server && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o ../bin/wgsltoy ./cmd/wgsltoy)
+    rsync -av --delete bin/wgsltoy server/application.yaml {{ deploy_host }}:/tmp/wgsltoy/
+    rsync -av --delete web/templates web/dist {{ deploy_host }}:/tmp/wgsltoy/web/
+    rsync -av deploy/Caddyfile {{ deploy_host }}:/tmp/Caddyfile
+    echo "newest migration: $(ls server/migrations | tail -1)"
+    read -rp 'Apply any new migrations now (docs/lightsail-deploy.md step 4). Continue with the swap? [y/N] ' ok
+    [ "$ok" = y ] || { echo 'stopped before the swap; the running version is unchanged' >&2; exit 1; }
+    ssh {{ deploy_host }} 'sudo rsync -a --delete /opt/wgsltoy/ /opt/wgsltoy.prev/ \
+      && sudo rsync -a --delete /tmp/wgsltoy/ /opt/wgsltoy/ \
+      && sudo systemctl restart wgsltoy \
+      && caddy validate --adapter caddyfile --config /tmp/Caddyfile \
+      && sudo install -m 644 /tmp/Caddyfile /etc/caddy/Caddyfile \
+      && sudo systemctl reload caddy'
+    ssh {{ deploy_host }} 'sleep 2; curl -sf localhost:8080/health && echo; systemctl is-active wgsltoy'
 
 # run all tests
 [group('test')]
