@@ -1,8 +1,0 @@
-{
-  "compilerOptions": {
-    "types": ["@webgpu/types"],
-    "target": "es2020",
-    "allowImportingTsExtensions": true,
-    "moduleResolution": "nodenext"
-  }
-}
