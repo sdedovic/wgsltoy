@@ -15,9 +15,12 @@ var (
 	logoutRoute   = server.Route("/logout")
 	registerRoute = server.Route("/register")
 	meRoute       = server.Route("/me")
-	userRoute     = server.Route("/users/{username}")
-	shadersRoute  = server.Route("/shaders")
-	shaderRoute   = server.Route("/shaders/{id}")
+	// the link in verification emails, which works without a session
+	verifyEmailRoute    = server.Route("/verify-email")
+	meVerificationRoute = server.Route("/me/verification")
+	userRoute           = server.Route("/users/{username}")
+	shadersRoute        = server.Route("/shaders")
+	shaderRoute         = server.Route("/shaders/{id}")
 
 	// shaders moved under /shaders and the editor onto the shader page, these keep old links working
 	legacyShaderRoute       = server.Route("/shader/{id}")
@@ -32,16 +35,26 @@ func userPath(username domain.Username) string {
 	return userRoute.Path(string(username))
 }
 
+// VerificationLink builds the links in verification emails. The token goes in the fragment, which
+// browsers never send to the server, so it stays out of logs and away from scanners that only fetch.
+func VerificationLink(siteURL string) domain.VerificationLink {
+	return func(token string) string {
+		return siteURL + verifyEmailRoute.Path() + "#" + token
+	}
+}
+
 // URLFuncs build paths in templates, e.g. {{shaderURL .ID}}.
 func URLFuncs() template.FuncMap {
 	return template.FuncMap{
-		"homeURL":     homeRoute.Path,
-		"loginURL":    loginRoute.Path,
-		"logoutURL":   logoutRoute.Path,
-		"registerURL": registerRoute.Path,
-		"meURL":       meRoute.Path,
-		"userURL":     userPath,
-		"shadersURL":  shadersRoute.Path,
-		"shaderURL":   shaderPath,
+		"homeURL":           homeRoute.Path,
+		"loginURL":          loginRoute.Path,
+		"logoutURL":         logoutRoute.Path,
+		"registerURL":       registerRoute.Path,
+		"meURL":             meRoute.Path,
+		"verifyEmailURL":    verifyEmailRoute.Path,
+		"meVerificationURL": meVerificationRoute.Path,
+		"userURL":           userPath,
+		"shadersURL":        shadersRoute.Path,
+		"shaderURL":         shaderPath,
 	}
 }

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"go.uber.org/zap"
 )
 
 type ShaderDisposition string
@@ -28,22 +30,27 @@ func NewShaderDisposition(s string) (ShaderDisposition, error) {
 }
 
 type UserService struct {
-	repo     UserRepository
-	shaders  ShaderRepository
-	tx       Transactor
-	hasher   PasswordHasher
-	sessions SessionRepository
-	invite   InviteCode
+	repo          UserRepository
+	shaders       ShaderRepository
+	tx            Transactor
+	hasher        PasswordHasher
+	sessions      SessionRepository
+	invite        InviteCode
+	verifications VerificationTokenRepository
+	mailer        Mailer
+	link          VerificationLink
+	log           *zap.Logger
 
 	// Login verifies against this when the username doesn't exist, so the response time doesn't reveal which usernames do.
 	dummyHash func() (string, error)
 }
 
-func NewUserService(repo UserRepository, shaders ShaderRepository, tx Transactor, hasher PasswordHasher, sessions SessionRepository, invite InviteCode) *UserService {
+func NewUserService(repo UserRepository, shaders ShaderRepository, tx Transactor, hasher PasswordHasher, sessions SessionRepository, invite InviteCode,
+	verifications VerificationTokenRepository, mailer Mailer, link VerificationLink, log *zap.Logger) *UserService {
 	dummyHash := sync.OnceValues(func() (string, error) {
 		return hasher.Hash("dummy-password-for-unknown-users")
 	})
-	return &UserService{repo, shaders, tx, hasher, sessions, invite, dummyHash}
+	return &UserService{repo, shaders, tx, hasher, sessions, invite, verifications, mailer, link, log, dummyHash}
 }
 
 type UpdateUserCommand struct {
@@ -76,7 +83,7 @@ func (s *UserService) Register(ctx context.Context, username string, email strin
 	}
 
 	createdAt := time.Now()
-	return s.repo.Save(ctx, User{
+	user := User{
 		ID:                GenerateUserID(),
 		CreatedAt:         createdAt,
 		UpdatedAt:         createdAt,
@@ -85,7 +92,21 @@ func (s *UserService) Register(ctx context.Context, username string, email strin
 		EmailVerification: EmailVerificationPending,
 		PasswordHash:      hashedPassword,
 		Visibility:        VisibilityPublic,
+	}
+
+	var token string
+	err = s.tx.InTransaction(ctx, func(ctx context.Context) error {
+		if err := s.repo.Save(ctx, user); err != nil {
+			return err
+		}
+		token, err = s.mintVerification(ctx, user, createdAt)
+		return err
 	})
+	if err != nil {
+		return err
+	}
+	s.sendVerification(ctx, user, token)
+	return nil
 }
 
 func (s *UserService) Login(ctx context.Context, username string, password string) (Session, error) {
@@ -182,17 +203,131 @@ func (s *UserService) Update(ctx context.Context, cmd UpdateUserCommand) (User, 
 		return User{}, err
 	}
 
+	now := time.Now()
 	user := principal.User
+	emailChanged := user.Email != email
 	user.Apply(UserChanges{
 		Username:   username,
 		Email:      email,
 		Visibility: visibility,
-	}, time.Now())
+	}, now)
 
-	if err := s.repo.Save(ctx, user); err != nil {
+	var token string
+	err = s.tx.InTransaction(ctx, func(ctx context.Context) error {
+		if err := s.repo.Save(ctx, user); err != nil {
+			return err
+		}
+		if !emailChanged {
+			return nil
+		}
+		token, err = s.mintVerification(ctx, user, now)
+		// the change still saves, and the user can resend once the limit has passed
+		if errors.Is(err, ErrTooManyVerifications) {
+			return nil
+		}
+		return err
+	})
+	if err != nil {
 		return User{}, err
 	}
+	if token != "" {
+		s.sendVerification(ctx, user, token)
+	}
 	return user, nil
+}
+
+// RequestVerification mails the signed in user a new verification link.
+func (s *UserService) RequestVerification(ctx context.Context) error {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok {
+		return ErrUnauthorized
+	}
+	user := principal.User
+	if user.EmailVerification == EmailVerificationCompleted {
+		return ErrAlreadyVerified
+	}
+
+	token, err := s.mintVerification(ctx, user, time.Now())
+	if err != nil {
+		return err
+	}
+	s.sendVerification(ctx, user, token)
+	return nil
+}
+
+// ConfirmVerification verifies the email a link was sent to. It doesn't need a session, since the
+// token proves the link was opened from that inbox.
+func (s *UserService) ConfirmVerification(ctx context.Context, token string) error {
+	if len(token) == 0 {
+		return NewValidationError("Field 'token' is required!")
+	}
+
+	return s.tx.InTransaction(ctx, func(ctx context.Context) error {
+		verification, err := s.verifications.FindByTokenHash(ctx, HashVerificationToken(token))
+		if isNotFound(err) {
+			return ErrVerificationInvalid
+		}
+		if err != nil {
+			return err
+		}
+		user, err := s.repo.FindByID(ctx, verification.UserID)
+		if err != nil {
+			return err
+		}
+
+		now := time.Now()
+		if !verification.IsUsableFor(user, now) {
+			// a second click on a used link for the same address
+			if user.EmailVerification == EmailVerificationCompleted && verification.Email == user.Email {
+				return ErrAlreadyVerified
+			}
+			return ErrVerificationInvalid
+		}
+
+		verification.ConsumedAt = &now
+		if err := s.verifications.Save(ctx, verification); err != nil {
+			return err
+		}
+		user.EmailVerification = EmailVerificationCompleted
+		user.UpdatedAt = now
+		return s.repo.Save(ctx, user)
+	})
+}
+
+// DeleteStaleVerifications removes verifications that have expired and left every rate limit window.
+func (s *UserService) DeleteStaleVerifications(ctx context.Context) error {
+	return s.verifications.DeleteByCreatedAtBefore(ctx, time.Now().Add(-verificationRetention))
+}
+
+// mintVerification saves a new verification for the user's email, and returns its raw token.
+func (s *UserService) mintVerification(ctx context.Context, user User, now time.Time) (string, error) {
+	burst, err := s.verifications.CountByUserIDAndCreatedAtAfter(ctx, user.ID, now.Add(-verificationBurstWindow))
+	if err != nil {
+		return "", err
+	}
+	daily, err := s.verifications.CountByUserIDAndCreatedAtAfter(ctx, user.ID, now.Add(-verificationDailyWindow))
+	if err != nil {
+		return "", err
+	}
+	if burst >= verificationBurstLimit || daily >= verificationDailyLimit {
+		return "", ErrTooManyVerifications
+	}
+
+	verification, token, err := NewVerificationToken(user, now)
+	if err != nil {
+		return "", err
+	}
+	if err := s.verifications.Save(ctx, verification); err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+// sendVerification mails the link. A failure is only logged, since the user can resend from their account.
+func (s *UserService) sendVerification(ctx context.Context, user User, token string) {
+	if err := s.mailer.SendVerification(ctx, user.Email, user.Username, s.link(token)); err != nil {
+		s.log.Error("failed sending verification email", zap.String("user_id", string(user.ID)), zap.Error(err))
+	}
 }
 
 func (s *UserService) Delete(ctx context.Context, disposition ShaderDisposition) error {

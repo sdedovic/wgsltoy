@@ -1,0 +1,10 @@
+Hi {{.Username}},
+
+Confirm this is your email to finish setting up your WGSL Toy account:
+
+{{.Link}}
+
+The link expires in 24 hours. If you didn't sign up for WGSL Toy, ignore this email.
+
+WGSL Toy
+{{.SiteURL}}

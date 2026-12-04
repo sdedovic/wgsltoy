@@ -47,6 +47,12 @@ func classify(err error) (int, ErrorResponse) {
 		return requestError.Status, ErrorResponse{requestError.Class, requestError.Message}
 	case errors.Is(err, domain.ErrUsernameTaken), errors.Is(err, domain.ErrEmailTaken):
 		return http.StatusConflict, ErrorResponse{"CONFLICT", err.Error()}
+	case errors.Is(err, domain.ErrAlreadyVerified):
+		return http.StatusConflict, ErrorResponse{"ALREADY_VERIFIED", "This email is already verified."}
+	case errors.Is(err, domain.ErrVerificationInvalid):
+		return http.StatusBadRequest, ErrorResponse{"INVALID_TOKEN", "This link is invalid or has expired."}
+	case errors.Is(err, domain.ErrTooManyVerifications):
+		return http.StatusTooManyRequests, ErrorResponse{"TOO_MANY_REQUESTS", "Too many verification emails, try again later."}
 	case errors.As(err, &validationError):
 		return http.StatusUnprocessableEntity, ErrorResponse{"VALIDATION_FAILURE", err.Error()}
 	case errors.Is(err, domain.ErrBadLogin):

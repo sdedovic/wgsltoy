@@ -71,3 +71,20 @@ func TestLoadConfig_InviteCodeFromEnv(t *testing.T) {
 		t.Errorf("expected invite code from env, got %q", config.InviteCode)
 	}
 }
+
+func TestLoadConfig_MailProvider(t *testing.T) {
+	config, err := loadConfig("../..", "dev", environ("MAIL_PROVIDER=ses", "APP_URL=https://example.com/"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.MailProvider != "ses" {
+		t.Errorf("expected mail provider from env, got %q", config.MailProvider)
+	}
+	if config.SiteURL != "https://example.com" {
+		t.Errorf("expected site url without trailing slash, got %q", config.SiteURL)
+	}
+
+	if _, err := loadConfig("../..", "dev", environ("MAIL_PROVIDER=smtp")); err == nil {
+		t.Error("expected error for unknown mail provider")
+	}
+}

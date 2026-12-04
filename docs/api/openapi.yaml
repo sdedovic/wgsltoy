@@ -154,6 +154,11 @@ components:
         visibility:
           type: string
       type: object
+    VerifyEmail:
+      properties:
+        token:
+          type: string
+      type: object
   securitySchemes:
     SessionCookie:
       description: Set by POST /login.
@@ -397,6 +402,37 @@ paths:
       security:
       - SessionCookie: []
       summary: Replace the signed in user's account details
+      tags:
+      - users
+  /me/verification:
+    post:
+      description: |-
+        Mails the signed in user a new verification link. At most 3 links are sent in 5 minutes,
+        and 10 in 24 hours, counting the ones sent on registering and on changing the email.
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Unauthorized
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The email is already verified
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Too many verification emails
+      security:
+      - SessionCookie: []
+      summary: Resend the verification email
       tags:
       - users
   /register:
@@ -721,3 +757,77 @@ paths:
       summary: Get a user's profile
       tags:
       - users
+  /verify-email:
+    get:
+      description: Only HTML.
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: string
+            text/html:
+              schema:
+                type: string
+          description: The verify email page
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Not Acceptable
+      summary: Verify email page
+      tags:
+      - auth
+    post:
+      description: |-
+        Marks the email a verification link was sent to as verified. Needs no session, and doesn't
+        sign in. A link is used once, expires after 24 hours, and stops working when the email changes.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyEmail'
+              description: The token from the link's fragment
+              summary: token
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+          multipart/form-data:
+            schema:
+              type: object
+        description: The token from the link's fragment
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The link is invalid or has expired
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The email is already verified
+        "415":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Unprocessable Entity
+      summary: Verify an email
+      tags:
+      - auth

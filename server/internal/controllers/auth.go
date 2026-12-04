@@ -27,11 +27,24 @@ func (c *AuthController) Register(router *server.Router) {
 	router.Handle("POST", logoutRoute, server.Handle(c.logout))
 	router.Handle("GET", registerRoute, server.Handle(c.registerPage))
 	router.Handle("POST", registerRoute, server.Handle(c.register))
+	router.Handle("GET", verifyEmailRoute, server.Handle(c.verifyEmailPage))
+	router.Handle("POST", verifyEmailRoute, server.Handle(c.verifyEmail))
 }
 
 type loginPageData struct {
 	Principal *domain.Principal
 	Error     string
+	Notice    string
+}
+
+// Notices the login page shows, picked by its ?notice= query, so other pages can redirect to it with one.
+var loginNotices = map[string]string{
+	"registered": "Account created. Check your inbox to verify your email, then log in.",
+	"verified":   "Email verified. Log in to continue.",
+}
+
+type verifyEmailPageData struct {
+	Principal *domain.Principal
 }
 
 type registerPageData struct {
@@ -52,7 +65,7 @@ func (c *AuthController) loginPage(w http.ResponseWriter, r *http.Request) error
 	if server.WantsJSON(r) {
 		return server.ErrNotAcceptable
 	}
-	return server.WriteHTML(w, http.StatusOK, c.tmpl.Login, loginPageData{})
+	return server.WriteHTML(w, http.StatusOK, c.tmpl.Login, loginPageData{Notice: loginNotices[r.URL.Query().Get("notice")]})
 }
 
 // @Summary		Sign in
@@ -157,6 +170,57 @@ func (c *AuthController) register(w http.ResponseWriter, r *http.Request) error 
 		w.WriteHeader(http.StatusCreated)
 		return nil
 	}
-	http.Redirect(w, r, loginRoute.Path(), http.StatusSeeOther)
+	http.Redirect(w, r, loginRoute.Path()+"?notice=registered", http.StatusSeeOther)
+	return nil
+}
+
+// The link in a verification email opens this page, with the token in the URL's fragment. The page's
+// script reads it, and sends it to POST /verify-email when the verify button is pressed.
+//
+// @Summary		Verify email page
+// @Description	Only HTML.
+// @Tags			auth
+// @Produce		html,json
+// @Success		200	{string}	string	"The verify email page"
+// @Failure		406	{object}	server.ErrorResponse
+// @Router			/verify-email [get]
+func (c *AuthController) verifyEmailPage(w http.ResponseWriter, r *http.Request) error {
+	if server.WantsJSON(r) {
+		return server.ErrNotAcceptable
+	}
+	return server.WriteHTML(w, http.StatusOK, c.tmpl.VerifyEmail, verifyEmailPageData{Principal: principalPtr(r)})
+}
+
+// @Summary		Verify an email
+// @Description	Marks the email a verification link was sent to as verified. Needs no session, and doesn't
+// @Description	sign in. A link is used once, expires after 24 hours, and stops working when the email changes.
+// @Tags			auth
+// @Accept			json,x-www-form-urlencoded,mpfd
+// @Produce		json
+// @Param			token	body	verifyEmailDTO	true	"The token from the link's fragment"
+// @Success		204
+// @Failure		400	{object}	server.ErrorResponse	"The link is invalid or has expired"
+// @Failure		409	{object}	server.ErrorResponse	"The email is already verified"
+// @Failure		415	{object}	server.ErrorResponse
+// @Failure		422	{object}	server.ErrorResponse
+// @Router			/verify-email [post]
+func (c *AuthController) verifyEmail(w http.ResponseWriter, r *http.Request) error {
+	var req verifyEmailDTO
+	if err := server.Decode(r, &req); err != nil {
+		return err
+	}
+	if err := c.users.ConfirmVerification(r.Context(), req.Token); err != nil {
+		return err
+	}
+
+	if server.WantsJSON(r) {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+	if principalPtr(r) != nil {
+		http.Redirect(w, r, meRoute.Path(), http.StatusSeeOther)
+		return nil
+	}
+	http.Redirect(w, r, loginRoute.Path()+"?notice=verified", http.StatusSeeOther)
 	return nil
 }

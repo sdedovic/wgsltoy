@@ -22,11 +22,14 @@ func (c *UserController) Register(router *server.Router) {
 	router.Handle("PUT", meRoute, server.Handle(c.update))
 	router.Handle("DELETE", meRoute, server.Handle(c.delete))
 	router.Handle("GET", userRoute, server.Handle(c.profile))
+	router.Handle("POST", meVerificationRoute, server.Handle(c.requestVerification))
 }
 
 type mePageData struct {
 	Principal *domain.Principal
 	Error     string
+	// VerificationSent is set after resending the verification email, by the ?verification=sent query.
+	VerificationSent bool
 }
 
 type profilePageData struct {
@@ -46,7 +49,32 @@ func (c *UserController) me(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return server.Respond(w, r, http.StatusOK, c.tmpl.Me, mePageData{Principal: principalPtr(r)}, newMeDTO(user))
+	page := mePageData{Principal: principalPtr(r), VerificationSent: r.URL.Query().Get("verification") == "sent"}
+	return server.Respond(w, r, http.StatusOK, c.tmpl.Me, page, newMeDTO(user))
+}
+
+// @Summary		Resend the verification email
+// @Description	Mails the signed in user a new verification link. At most 3 links are sent in 5 minutes,
+// @Description	and 10 in 24 hours, counting the ones sent on registering and on changing the email.
+// @Tags			users
+// @Produce		json
+// @Success		204
+// @Failure		401	{object}	server.ErrorResponse
+// @Failure		409	{object}	server.ErrorResponse	"The email is already verified"
+// @Failure		429	{object}	server.ErrorResponse	"Too many verification emails"
+// @Security		SessionCookie
+// @Router			/me/verification [post]
+func (c *UserController) requestVerification(w http.ResponseWriter, r *http.Request) error {
+	if err := c.users.RequestVerification(r.Context()); err != nil {
+		return err
+	}
+
+	if server.WantsJSON(r) {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+	http.Redirect(w, r, meRoute.Path()+"?verification=sent", http.StatusSeeOther)
+	return nil
 }
 
 // @Summary		Replace the signed in user's account details

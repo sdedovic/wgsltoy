@@ -13,12 +13,13 @@ import (
 // page's file, which fills the layout's blocks, e.g. {{define "content"}}. Separate sets let every page
 // define the same block names.
 type Templates struct {
-	Gallery  *Page
-	Login    *Page
-	Register *Page
-	Me       *Page
-	Profile  *Page
-	Shader   *Page
+	Gallery     *Page
+	Login       *Page
+	Register    *Page
+	Me          *Page
+	Profile     *Page
+	Shader      *Page
+	VerifyEmail *Page
 }
 
 // Page is a template that can be rendered.
@@ -84,6 +85,7 @@ func NewTemplates(dir string, vite *Vite, funcs template.FuncMap, reload bool) (
 		{&t.Me, "me.html"},
 		{&t.Profile, "profile.html"},
 		{&t.Shader, "shader.html"},
+		{&t.VerifyEmail, "verify-email.html"},
 	} {
 		if *entry.page, err = page(entry.name); err != nil {
 			return nil, err

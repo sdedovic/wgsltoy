@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
+	"go.uber.org/zap"
 )
 
 func TestUserService_Register(t *testing.T) {
@@ -23,10 +24,25 @@ func TestUserService_Register(t *testing.T) {
 		assert.NotEmpty(t, user.ID)
 		return nil
 	})
+	verifications := NewMockVerificationTokenRepository(ctrl)
+	verifications.EXPECT().CountByUserIDAndCreatedAtAfter(gomock.Any(), gomock.Any(), gomock.Any()).Return(0, nil).Times(2)
+	var saved VerificationToken
+	verifications.EXPECT().Save(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, v VerificationToken) error {
+		saved = v
+		return nil
+	})
+	mailer := NewMockMailer(ctrl)
+	mailer.EXPECT().SendVerification(gomock.Any(), Email("testuser@wgsltoy.com"), Username("TestUser3"), gomock.Any()).
+		DoAndReturn(func(_ context.Context, _ Email, _ Username, link string) error {
+			token := strings.TrimPrefix(link, "https://wgsltoy.com/verify-email#")
+			assert.Equal(t, saved.TokenHash, HashVerificationToken(token), "the mailed token is the saved one")
+			return nil
+		})
 
-	s := NewUserService(repo, NewMockShaderRepository(ctrl), NewMockTransactor(ctrl), hasher, NewMockSessionRepository(ctrl), "invite")
+	s := NewUserService(repo, NewMockShaderRepository(ctrl), passthroughTx(ctrl), hasher, NewMockSessionRepository(ctrl), "invite", verifications, mailer, testLink, zap.NewNop())
 	err := s.Register(context.Background(), "TestUser3", "testuser@wgsltoy.com", "valid-password123", "invite")
 	assert.NoError(t, err)
+	assert.Equal(t, Email("testuser@wgsltoy.com"), saved.Email)
 }
 
 func TestUserService_Register_BadInviteCode(t *testing.T) {
@@ -34,7 +50,7 @@ func TestUserService_Register_BadInviteCode(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			// no expectations, so any dependency call fails the test
 			ctrl := gomock.NewController(t)
-			s := NewUserService(NewMockUserRepository(ctrl), NewMockShaderRepository(ctrl), NewMockTransactor(ctrl), NewMockPasswordHasher(ctrl), NewMockSessionRepository(ctrl), "invite")
+			s := NewUserService(NewMockUserRepository(ctrl), NewMockShaderRepository(ctrl), NewMockTransactor(ctrl), NewMockPasswordHasher(ctrl), NewMockSessionRepository(ctrl), "invite", NewMockVerificationTokenRepository(ctrl), NewMockMailer(ctrl), testLink, zap.NewNop())
 
 			err := s.Register(context.Background(), "TestUser3", "testuser@wgsltoy.com", "valid-password123", code)
 			assert.ErrorIs(t, err, ErrBadInviteCode)
@@ -123,7 +139,7 @@ func TestUserService_Register_FailValidation(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// no expectations, so any dependency call fails the test
 			ctrl := gomock.NewController(t)
-			s := NewUserService(NewMockUserRepository(ctrl), NewMockShaderRepository(ctrl), NewMockTransactor(ctrl), NewMockPasswordHasher(ctrl), NewMockSessionRepository(ctrl), "")
+			s := NewUserService(NewMockUserRepository(ctrl), NewMockShaderRepository(ctrl), NewMockTransactor(ctrl), NewMockPasswordHasher(ctrl), NewMockSessionRepository(ctrl), "", NewMockVerificationTokenRepository(ctrl), NewMockMailer(ctrl), testLink, zap.NewNop())
 
 			err := s.Register(context.Background(), tt.username, tt.email, tt.password, "")
 			assert.IsType(t, ValidationError{}, err)
@@ -140,7 +156,7 @@ func TestUserService_Login_UnknownUserStillVerifies(t *testing.T) {
 	hasher.EXPECT().Hash(gomock.Any()).Return("dummy", nil)
 	hasher.EXPECT().Verify(Password("some-password"), "dummy").Return(true, nil)
 
-	s := NewUserService(repo, NewMockShaderRepository(ctrl), NewMockTransactor(ctrl), hasher, NewMockSessionRepository(ctrl), "")
+	s := NewUserService(repo, NewMockShaderRepository(ctrl), NewMockTransactor(ctrl), hasher, NewMockSessionRepository(ctrl), "", NewMockVerificationTokenRepository(ctrl), NewMockMailer(ctrl), testLink, zap.NewNop())
 	_, err := s.Login(context.Background(), "nobody", "some-password")
 	assert.ErrorIs(t, err, ErrBadLogin)
 }
@@ -148,7 +164,7 @@ func TestUserService_Login_UnknownUserStillVerifies(t *testing.T) {
 func TestUserService_Login_PasswordTooLong(t *testing.T) {
 	// no expectations, so any lookup or hashing fails the test
 	ctrl := gomock.NewController(t)
-	s := NewUserService(NewMockUserRepository(ctrl), NewMockShaderRepository(ctrl), NewMockTransactor(ctrl), NewMockPasswordHasher(ctrl), NewMockSessionRepository(ctrl), "")
+	s := NewUserService(NewMockUserRepository(ctrl), NewMockShaderRepository(ctrl), NewMockTransactor(ctrl), NewMockPasswordHasher(ctrl), NewMockSessionRepository(ctrl), "", NewMockVerificationTokenRepository(ctrl), NewMockMailer(ctrl), testLink, zap.NewNop())
 
 	_, err := s.Login(context.Background(), "TestUser3", strings.Repeat("a", MaxPasswordBytes+1))
 	assert.ErrorIs(t, err, ErrBadLogin)
