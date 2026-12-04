@@ -43,7 +43,7 @@ openapi:
     set -euo pipefail
     out=$(mktemp -d)
     trap 'rm -rf "$out"' EXIT
-    go tool swag init --v3.1 --quiet -g main.go -d cmd/wgsltoy-server,internal/controllers,internal/server -o "$out" --ot yaml
+    go tool swag init --v3.1 --quiet -g main.go -d cmd/wgsltoy,internal/controllers,internal/server -o "$out" --ot yaml
     mkdir -p ../docs/api
     mv "$out"/*.yaml ../docs/api/openapi.yaml
 
@@ -75,9 +75,9 @@ dev:
     npm --prefix ../web run dev &
     APP_PROFILE=dev watchexec --restart --exts go,yaml --watch cmd --watch internal \
       --watch application.yaml --watch application-dev.yaml -- \
-      'go build -o "$WGSLTOY_DEV_DIR/wgsltoy-server" ./cmd/wgsltoy-server && {
+      'go build -o "$WGSLTOY_DEV_DIR/wgsltoy" ./cmd/wgsltoy && {
         (for _ in $(seq 100); do curl -sf localhost:8080/health >/dev/null && touch "$WGSLTOY_DEV_DIR/reload" && break; sleep 0.1; done) &
-        exec "$WGSLTOY_DEV_DIR/wgsltoy-server"
+        exec "$WGSLTOY_DEV_DIR/wgsltoy"
       }'
 
 # build the server and frontend
@@ -88,7 +88,7 @@ build: server-build web-build
 [group('build')]
 [working-directory('server')]
 server-build:
-    go build -o ../bin/wgsltoy-server ./cmd/wgsltoy-server
+    go build -o ../bin/wgsltoy ./cmd/wgsltoy
 
 # build the frontend into web/dist/
 [group('build')]
@@ -120,7 +120,7 @@ server-unit:
 [working-directory('server')]
 server-static:
     go tool go-compiles ./...
-    go tool nilaway -include-pkgs github.com/sdedovic/wgsltoy-server -exclude-file-docstrings "Code generated" ./...
+    go tool nilaway -include-pkgs github.com/sdedovic/wgsltoy -exclude-file-docstrings "Code generated" ./...
 
 # run linter
 [group('test')]

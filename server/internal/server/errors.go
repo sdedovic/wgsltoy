@@ -6,7 +6,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/sdedovic/wgsltoy-server/internal/domain"
+	"github.com/sdedovic/wgsltoy/internal/domain"
 )
 
 // RequestError is a client error found before the request reaches the domain, like an unreadable body.

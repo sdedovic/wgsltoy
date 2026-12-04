@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/crypto/argon2"
 
-	"github.com/sdedovic/wgsltoy-server/internal/domain"
+	"github.com/sdedovic/wgsltoy/internal/domain"
 )
 
 const defaultMemory uint32 = 64 * 1024

@@ -9,7 +9,7 @@ import (
 	"github.com/Masterminds/squirrel"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/sdedovic/wgsltoy-server/internal/domain"
+	"github.com/sdedovic/wgsltoy/internal/domain"
 )
 
 var shaderColumns = []string{"shader_id", "created_by", "created_at", "updated_at", "name", "visibility", "description", "tags", "content"}

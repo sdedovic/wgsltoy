@@ -3,7 +3,7 @@ package controllers
 import (
 	"time"
 
-	"github.com/sdedovic/wgsltoy-server/internal/domain"
+	"github.com/sdedovic/wgsltoy/internal/domain"
 )
 
 // DTOs are the JSON bodies of requests and responses. Domain types are never encoded directly, a User

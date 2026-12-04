@@ -3,7 +3,7 @@ package security
 import (
 	"testing"
 
-	"github.com/sdedovic/wgsltoy-server/internal/domain"
+	"github.com/sdedovic/wgsltoy/internal/domain"
 )
 
 func TestArgon2Hasher(t *testing.T) {

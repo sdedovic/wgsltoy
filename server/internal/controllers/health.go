@@ -3,7 +3,7 @@ package controllers
 import (
 	"net/http"
 
-	"github.com/sdedovic/wgsltoy-server/internal/server"
+	"github.com/sdedovic/wgsltoy/internal/server"
 )
 
 type HealthController struct{}

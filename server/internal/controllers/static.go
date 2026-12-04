@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"path/filepath"
 
-	"github.com/sdedovic/wgsltoy-server/internal/server"
-	"github.com/sdedovic/wgsltoy-server/internal/views"
+	"github.com/sdedovic/wgsltoy/internal/server"
+	"github.com/sdedovic/wgsltoy/internal/views"
 )
 
 // StaticController serves the frontend built by Vite. Only assets/ is served, not e.g. the manifest.

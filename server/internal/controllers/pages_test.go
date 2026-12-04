@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/sdedovic/wgsltoy-server/internal/domain"
-	"github.com/sdedovic/wgsltoy-server/internal/views"
+	"github.com/sdedovic/wgsltoy/internal/domain"
+	"github.com/sdedovic/wgsltoy/internal/views"
 )
 
 // Renders every page with the data its handler passes, signed in and out, so a field renamed on one side

@@ -3,8 +3,8 @@ package controllers
 import (
 	"html/template"
 
-	"github.com/sdedovic/wgsltoy-server/internal/domain"
-	"github.com/sdedovic/wgsltoy-server/internal/server"
+	"github.com/sdedovic/wgsltoy/internal/domain"
+	"github.com/sdedovic/wgsltoy/internal/server"
 )
 
 // Every route the app serves. Handlers and templates build paths from these, so changing one is enough.

@@ -68,4 +68,3 @@ func (mr *MockPasswordHasherMockRecorder) Verify(password, hash any) *gomock.Cal
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Verify", reflect.TypeOf((*MockPasswordHasher)(nil).Verify), password, hash)
 }
-

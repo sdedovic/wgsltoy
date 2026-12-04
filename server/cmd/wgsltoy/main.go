@@ -12,7 +12,7 @@ package main
 import (
 	"go.uber.org/fx"
 
-	"github.com/sdedovic/wgsltoy-server/internal/app"
+	"github.com/sdedovic/wgsltoy/internal/app"
 )
 
 func main() {

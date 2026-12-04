@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/sdedovic/wgsltoy-server/internal/domain"
+	"github.com/sdedovic/wgsltoy/internal/domain"
 )
 
 type sessionRepo struct {

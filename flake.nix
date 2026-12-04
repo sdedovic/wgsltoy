@@ -22,14 +22,14 @@
 
         # the Go binary alone; it reads templates and static assets from the directories it is configured with
         server = buildGoModule {
-          pname = "wgsltoy-server";
+          pname = "wgsltoy";
           version = "0.0.0";
           src = pkgs.lib.fileset.toSource {
             root = ./server;
             fileset = pkgs.lib.fileset.unions [./server/go.mod ./server/go.sum ./server/cmd ./server/internal];
           };
-          vendorHash = "sha256-gek5aJpxSs1Yj2qChegb4ZWLD0nVa5NlOrTvF6sISV8=";
-          subPackages = ["cmd/wgsltoy-server"];
+          vendorHash = "sha256-zd2rSC5vh6V4cattxeAbi6MZehLISMFbeUiGH6OMDe8=";
+          subPackages = ["cmd/wgsltoy"];
         };
 
         # everything the browser receives: templates/ and the Vite build in dist/
@@ -52,7 +52,7 @@
         bundle = pkgs.runCommand "wgsltoy" {nativeBuildInputs = [pkgs.makeWrapper];} ''
           mkdir -p $out/share/wgsltoy
           cp ${./server/application.yaml} $out/share/wgsltoy/application.yaml
-          makeWrapper ${server}/bin/wgsltoy-server $out/bin/wgsltoy-server \
+          makeWrapper ${server}/bin/wgsltoy $out/bin/wgsltoy \
             --chdir $out/share/wgsltoy \
             --set-default TEMPLATES_DIR ${web}/templates \
             --set-default STATIC_DIR ${web}/dist

@@ -1,4 +1,4 @@
-module github.com/sdedovic/wgsltoy-server
+module github.com/sdedovic/wgsltoy
 
 go 1.27
 

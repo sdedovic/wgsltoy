@@ -12,12 +12,12 @@ just test
 ## 2. Build
 ```bash
 just web-build
-cd server && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o ../bin/wgsltoy-server ./cmd/wgsltoy-server && cd ..
+cd server && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o ../bin/wgsltoy ./cmd/wgsltoy && cd ..
 ```
 
 ## 3. Copy up
 ```bash
-rsync -av --delete bin/wgsltoy-server server/application.yaml wgsltoy-staging:/tmp/wgsltoy/
+rsync -av --delete bin/wgsltoy server/application.yaml wgsltoy-staging:/tmp/wgsltoy/
 rsync -av --delete web/templates web/dist wgsltoy-staging:/tmp/wgsltoy/web/
 ```
 `--delete` drops files from earlier deploys, such as old hashed assets in `web/dist`.

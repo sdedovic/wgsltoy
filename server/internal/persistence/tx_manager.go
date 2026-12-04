@@ -3,7 +3,7 @@ package persistence
 import (
 	"context"
 
-	"github.com/sdedovic/wgsltoy-server/internal/domain"
+	"github.com/sdedovic/wgsltoy/internal/domain"
 )
 
 type txManager struct {

@@ -53,7 +53,7 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/sdedovic/wgsltoy-server
+        - github.com/sdedovic/wgsltoy
 
 issues:
   max-issues-per-linter: 0

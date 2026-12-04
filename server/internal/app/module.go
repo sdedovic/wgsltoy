@@ -10,12 +10,12 @@ import (
 	"go.uber.org/fx/fxevent"
 	"go.uber.org/zap"
 
-	"github.com/sdedovic/wgsltoy-server/internal/controllers"
-	"github.com/sdedovic/wgsltoy-server/internal/domain"
-	"github.com/sdedovic/wgsltoy-server/internal/persistence"
-	"github.com/sdedovic/wgsltoy-server/internal/security"
-	"github.com/sdedovic/wgsltoy-server/internal/server"
-	"github.com/sdedovic/wgsltoy-server/internal/views"
+	"github.com/sdedovic/wgsltoy/internal/controllers"
+	"github.com/sdedovic/wgsltoy/internal/domain"
+	"github.com/sdedovic/wgsltoy/internal/persistence"
+	"github.com/sdedovic/wgsltoy/internal/security"
+	"github.com/sdedovic/wgsltoy/internal/server"
+	"github.com/sdedovic/wgsltoy/internal/views"
 )
 
 var Module = fx.Options(

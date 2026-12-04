@@ -94,8 +94,8 @@ sudo chmod 600 /etc/wgsltoy.env
 From the repo:
 ```bash
 just web-build
-cd server && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o ../bin/wgsltoy-server ./cmd/wgsltoy-server && cd ..
-rsync -av bin/wgsltoy-server server/application.yaml wgsltoy-staging:/tmp/wgsltoy/
+cd server && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o ../bin/wgsltoy ./cmd/wgsltoy && cd ..
+rsync -av bin/wgsltoy server/application.yaml wgsltoy-staging:/tmp/wgsltoy/
 rsync -av web/templates web/dist wgsltoy-staging:/tmp/wgsltoy/web/
 ssh wgsltoy-staging 'sudo rsync -a --delete /tmp/wgsltoy/ /opt/wgsltoy/'
 ```
@@ -118,7 +118,7 @@ Requires=postgresql.service
 
 [Service]
 WorkingDirectory=/opt/wgsltoy
-ExecStart=/opt/wgsltoy/wgsltoy-server
+ExecStart=/opt/wgsltoy/wgsltoy
 EnvironmentFile=/etc/wgsltoy.env
 DynamicUser=yes
 Restart=always

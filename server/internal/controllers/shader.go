@@ -3,9 +3,9 @@ package controllers
 import (
 	"net/http"
 
-	"github.com/sdedovic/wgsltoy-server/internal/domain"
-	"github.com/sdedovic/wgsltoy-server/internal/server"
-	"github.com/sdedovic/wgsltoy-server/internal/views"
+	"github.com/sdedovic/wgsltoy/internal/domain"
+	"github.com/sdedovic/wgsltoy/internal/server"
+	"github.com/sdedovic/wgsltoy/internal/views"
 )
 
 type ShaderController struct {
