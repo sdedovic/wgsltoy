@@ -25,18 +25,26 @@ type Config struct {
 	ViteURL string
 	// InviteCode is needed to register, if set. Otherwise anyone can.
 	InviteCode string
+	// SiteURL is where the site is served, e.g. https://wgsltoy.com. Emails link here.
+	SiteURL string
+	// MailProvider is "log" to write emails to the log, or "ses" to send them through Amazon SES.
+	MailProvider string
+	MailFrom     string
 }
 
 // rawConfig mirrors the keys in application.yaml.
 type rawConfig struct {
-	AppSecret   string `koanf:"app.secret"`
-	Port        int    `koanf:"server.port"`
-	DatabaseURL string `koanf:"database.url"`
-	LogDev      bool   `koanf:"log.development"`
-	TemplateDir string `koanf:"templates.dir"`
-	StaticDir   string `koanf:"static.dir"`
-	ViteURL     string `koanf:"vite.url"`
-	InviteCode  string `koanf:"invite.code"`
+	AppSecret    string `koanf:"app.secret"`
+	Port         int    `koanf:"server.port"`
+	DatabaseURL  string `koanf:"database.url"`
+	LogDev       bool   `koanf:"log.development"`
+	TemplateDir  string `koanf:"templates.dir"`
+	StaticDir    string `koanf:"static.dir"`
+	ViteURL      string `koanf:"vite.url"`
+	InviteCode   string `koanf:"invite.code"`
+	SiteURL      string `koanf:"app.url"`
+	MailProvider string `koanf:"mail.provider"`
+	MailFrom     string `koanf:"mail.from"`
 }
 
 func NewConfig() (Config, error) {
@@ -84,15 +92,24 @@ func loadConfig(dir, profile string, environ func() []string) (Config, error) {
 	if raw.DatabaseURL == "" {
 		return Config{}, errors.New("database.url (DATABASE_URL) must be set")
 	}
+	if raw.SiteURL == "" {
+		return Config{}, errors.New("app.url (APP_URL) must be set")
+	}
+	if raw.MailProvider != "log" && raw.MailProvider != "ses" {
+		return Config{}, fmt.Errorf("mail.provider (MAIL_PROVIDER) must be log or ses, not %q", raw.MailProvider)
+	}
 
 	return Config{
-		DatabaseURL: raw.DatabaseURL,
-		AppSecret:   raw.AppSecret,
-		Addr:        ":" + strconv.Itoa(raw.Port),
-		Dev:         raw.LogDev,
-		TemplateDir: raw.TemplateDir,
-		StaticDir:   raw.StaticDir,
-		ViteURL:     raw.ViteURL,
-		InviteCode:  raw.InviteCode,
+		DatabaseURL:  raw.DatabaseURL,
+		AppSecret:    raw.AppSecret,
+		Addr:         ":" + strconv.Itoa(raw.Port),
+		Dev:          raw.LogDev,
+		TemplateDir:  raw.TemplateDir,
+		StaticDir:    raw.StaticDir,
+		ViteURL:      raw.ViteURL,
+		InviteCode:   raw.InviteCode,
+		SiteURL:      strings.TrimSuffix(raw.SiteURL, "/"),
+		MailProvider: raw.MailProvider,
+		MailFrom:     raw.MailFrom,
 	}, nil
 }

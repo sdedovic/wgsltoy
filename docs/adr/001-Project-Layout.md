@@ -2,7 +2,6 @@
 name: 001-Project-Layout
 title: Project Layout
 created: 2026-11-16
-pr: https://github.com/sdedovic/wgsltoy/pull/<PR>
 depends_on: []
 supersedes: []
 ---

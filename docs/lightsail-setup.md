@@ -85,6 +85,11 @@ APP_SECRET=$(openssl rand -hex 32)
 INVITE_CODE=<pick one, or leave empty for open signup>
 TEMPLATES_DIR=/opt/wgsltoy/web/templates
 STATIC_DIR=/opt/wgsltoy/web/dist
+MAIL_PROVIDER=ses
+AWS_REGION=us-east-2
+# from: aws iam create-access-key --user-name wgsltoy-mail (the user is in terraform/mail.tf)
+AWS_ACCESS_KEY_ID=<key id>
+AWS_SECRET_ACCESS_KEY=<secret>
 EOF
 
 sudo chmod 600 /etc/wgsltoy.env

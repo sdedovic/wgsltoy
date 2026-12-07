@@ -1,10 +1,11 @@
+//go:generate go tool mockgen -source=$GOFILE -destination=mock_$GOFILE -package=$GOPACKAGE
+
 package domain
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
 	"time"
 )
 
@@ -27,23 +28,27 @@ func NewShaderDisposition(s string) (ShaderDisposition, error) {
 	}
 }
 
-type UserService struct {
-	repo     UserRepository
-	shaders  ShaderRepository
-	tx       Transactor
-	hasher   PasswordHasher
-	sessions SessionRepository
-	invite   InviteCode
-
-	// Login verifies against this when the username doesn't exist, so the response time doesn't reveal which usernames do.
-	dummyHash func() (string, error)
+type UserService interface {
+	Register(ctx context.Context, username string, email string, password string, inviteCode string) error
+	GetCurrent(ctx context.Context) (User, error)
+	GetProfile(ctx context.Context, username string) (Profile, error)
+	Update(ctx context.Context, cmd UpdateUserCommand) (User, error)
+	Delete(ctx context.Context, disposition ShaderDisposition) error
 }
 
-func NewUserService(repo UserRepository, shaders ShaderRepository, tx Transactor, hasher PasswordHasher, sessions SessionRepository, invite InviteCode) *UserService {
-	dummyHash := sync.OnceValues(func() (string, error) {
-		return hasher.Hash("dummy-password-for-unknown-users")
-	})
-	return &UserService{repo, shaders, tx, hasher, sessions, invite, dummyHash}
+type userService struct {
+	repo          UserRepository
+	shaders       ShaderRepository
+	tx            Transactor
+	hasher        PasswordHasher
+	invite        InviteCode
+	verifications VerificationService
+}
+
+var _ UserService = (*userService)(nil)
+
+func NewUserService(repo UserRepository, shaders ShaderRepository, tx Transactor, hasher PasswordHasher, invite InviteCode, verifications VerificationService) UserService {
+	return &userService{repo, shaders, tx, hasher, invite, verifications}
 }
 
 type UpdateUserCommand struct {
@@ -52,7 +57,7 @@ type UpdateUserCommand struct {
 	Visibility string
 }
 
-func (s *UserService) Register(ctx context.Context, username string, email string, password string, inviteCode string) error {
+func (s *userService) Register(ctx context.Context, username string, email string, password string, inviteCode string) error {
 	// checked first, so without a code nothing else about registering can be learned
 	if !s.invite.Accepts(inviteCode) {
 		return ErrBadInviteCode
@@ -76,7 +81,7 @@ func (s *UserService) Register(ctx context.Context, username string, email strin
 	}
 
 	createdAt := time.Now()
-	return s.repo.Save(ctx, User{
+	user := User{
 		ID:                GenerateUserID(),
 		CreatedAt:         createdAt,
 		UpdatedAt:         createdAt,
@@ -85,63 +90,24 @@ func (s *UserService) Register(ctx context.Context, username string, email strin
 		EmailVerification: EmailVerificationPending,
 		PasswordHash:      hashedPassword,
 		Visibility:        VisibilityPublic,
-	})
-}
-
-func (s *UserService) Login(ctx context.Context, username string, password string) (Session, error) {
-	if len(username) == 0 {
-		return Session{}, NewValidationError("Field 'username' is required!")
-	}
-	if len(password) == 0 {
-		return Session{}, NewValidationError("Field 'password' is required!")
-	}
-	if len(password) > MaxPasswordBytes {
-		return Session{}, ErrBadLogin
 	}
 
-	user, err := s.repo.FindByUsername(ctx, Username(username))
-	if err != nil {
-		if isNotFound(err) {
-			return Session{}, s.verifyDummy(password)
+	var token string
+	err = s.tx.InTransaction(ctx, func(ctx context.Context) error {
+		if err := s.repo.Save(ctx, user); err != nil {
+			return err
 		}
-		return Session{}, err
-	}
-
-	isMatch, err := s.hasher.Verify(Password(password), user.PasswordHash)
+		token, err = s.verifications.Issue(ctx, user)
+		return err
+	})
 	if err != nil {
-		return Session{}, fmt.Errorf("failed verifying user password: %w", err)
+		return err
 	}
-	if !isMatch {
-		return Session{}, ErrBadLogin
-	}
-
-	session, err := NewSession(user.ID)
-	if err != nil {
-		return Session{}, err
-	}
-	if err := s.sessions.Save(ctx, session); err != nil {
-		return Session{}, err
-	}
-	return session, nil
+	s.verifications.Send(ctx, user, token)
+	return nil
 }
 
-// verifyDummy spends the same time as checking a real password, then fails the login.
-func (s *UserService) verifyDummy(password string) error {
-	hash, err := s.dummyHash()
-	if err != nil {
-		return fmt.Errorf("failed hashing dummy password: %w", err)
-	}
-	if _, err := s.hasher.Verify(Password(password), hash); err != nil {
-		return fmt.Errorf("failed verifying dummy password: %w", err)
-	}
-	return ErrBadLogin
-}
-
-func (s *UserService) Logout(ctx context.Context, sessionID SessionID) error {
-	return s.sessions.DeleteByID(ctx, sessionID)
-}
-
-func (s *UserService) GetCurrent(ctx context.Context) (User, error) {
+func (s *userService) GetCurrent(ctx context.Context) (User, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return User{}, ErrUnauthorized
@@ -149,7 +115,7 @@ func (s *UserService) GetCurrent(ctx context.Context) (User, error) {
 	return principal.User, nil
 }
 
-func (s *UserService) GetProfile(ctx context.Context, username string) (Profile, error) {
+func (s *userService) GetProfile(ctx context.Context, username string) (Profile, error) {
 	if len(username) == 0 {
 		return Profile{}, ErrNotFound
 	}
@@ -163,7 +129,7 @@ func (s *UserService) GetProfile(ctx context.Context, username string) (Profile,
 	return user.ProfileFor(principal), nil
 }
 
-func (s *UserService) Update(ctx context.Context, cmd UpdateUserCommand) (User, error) {
+func (s *userService) Update(ctx context.Context, cmd UpdateUserCommand) (User, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return User{}, ErrUnauthorized
@@ -182,20 +148,40 @@ func (s *UserService) Update(ctx context.Context, cmd UpdateUserCommand) (User, 
 		return User{}, err
 	}
 
+	now := time.Now()
 	user := principal.User
+	emailChanged := user.Email != email
 	user.Apply(UserChanges{
 		Username:   username,
 		Email:      email,
 		Visibility: visibility,
-	}, time.Now())
+	}, now)
 
-	if err := s.repo.Save(ctx, user); err != nil {
+	var token string
+	err = s.tx.InTransaction(ctx, func(ctx context.Context) error {
+		if err := s.repo.Save(ctx, user); err != nil {
+			return err
+		}
+		if !emailChanged {
+			return nil
+		}
+		token, err = s.verifications.Issue(ctx, user)
+		// the change still saves, and the user can resend once the limit has passed
+		if errors.Is(err, ErrTooManyVerifications) {
+			return nil
+		}
+		return err
+	})
+	if err != nil {
 		return User{}, err
+	}
+	if token != "" {
+		s.verifications.Send(ctx, user, token)
 	}
 	return user, nil
 }
 
-func (s *UserService) Delete(ctx context.Context, disposition ShaderDisposition) error {
+func (s *userService) Delete(ctx context.Context, disposition ShaderDisposition) error {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return ErrUnauthorized

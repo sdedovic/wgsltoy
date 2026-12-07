@@ -10,11 +10,16 @@ Config is read from [`server/application.yaml`](server/application.yaml), then `
 |-------------------|-------------------|--------------------------------------------------------------------|
 | `database.url`    | `DATABASE_URL`    | Postgres connection URL, for storing application data, state. Required. |
 | `app.secret`      | `APP_SECRET`      | Secret phrase used for signing user sessions. Required.            |
+| `app.url`         | `APP_URL`         | Where the site is served; emails link here. Defaults to `https://wgsltoy.com`. |
 | `server.port`     | `SERVER_PORT`     | Port the HTTP server listens on. Defaults to `8080`.               |
 | `log.development` | `LOG_DEVELOPMENT` | `true` for human-readable logs, `false` for JSON. Defaults to `false`. |
 | `templates.dir`   | `TEMPLATES_DIR`   | Directory of HTML templates. Defaults to `../web/templates`, relative to `server/`.          |
 | `static.dir`      | `STATIC_DIR`      | Output of `vite build`, served at `/static/`. Defaults to `../web/dist`, relative to `server/`. |
 | `vite.url`        | `VITE_URL`        | Vite dev server to load the frontend from instead of `static.dir`. Empty by default. |
+| `mail.provider`   | `MAIL_PROVIDER`   | `log` writes emails to the log, `ses` sends them through Amazon SES. Defaults to `log`. |
+| `mail.from`       | `MAIL_FROM`       | Sender of emails. Defaults to `WGSL Toy <no-reply@wgsltoy.com>`. |
+
+With `mail.provider: ses`, the AWS SDK reads `AWS_REGION`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` from the environment.
 
 ## Developing
 All dependencies are managed with Nix flake, [flake.nix](./flake.nix).

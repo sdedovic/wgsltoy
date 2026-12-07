@@ -39,6 +39,10 @@ type updateMeDTO struct {
 	Visibility string `json:"visibility"`
 } // @name UpdateMe
 
+type verifyEmailDTO struct {
+	Token string `json:"token"`
+} // @name VerifyEmail
+
 type shaderInputDTO struct {
 	Name        string   `json:"name"`
 	Visibility  string   `json:"visibility"`

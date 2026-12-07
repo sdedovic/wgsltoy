@@ -2,6 +2,8 @@
 # to be overridable by an environment variable: database.url <- DATABASE_URL.
 app:
   secret: ""
+  # where the site is served; emails link here
+  url: https://wgsltoy.com
 
 server:
   port: 8080
@@ -22,6 +24,11 @@ static:
 # Vite dev server; when set, pages load the frontend from it instead of static.dir
 vite:
   url: ""
+
+mail:
+  # log writes emails to the log, ses sends them through Amazon SES
+  provider: log
+  from: WGSL Toy <no-reply@wgsltoy.com>
 
 # needed to register; when empty, anyone can
 invite:

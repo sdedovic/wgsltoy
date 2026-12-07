@@ -1,0 +1,11 @@
+{{define "head"}}{{vite "src/verify-email.tsx"}}{{end}}
+{{define "content"}}
+<h1>Verify Email</h1>
+<div data-island="verify-email"
+     data-signed-in="{{if .Principal}}true{{else}}false{{end}}"
+     data-verify-url="{{verifyEmailURL}}"
+     data-resend-url="{{meVerificationURL}}"
+     data-me-url="{{meURL}}"
+     data-login-url="{{loginURL}}"></div>
+<noscript><p class="error">Verifying your email needs JavaScript.</p></noscript>
+{{end}}
