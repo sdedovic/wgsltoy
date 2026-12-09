@@ -30,6 +30,26 @@ db:
 migrate:
     migrate -path migrations -database '{{ dev_database_url }}' up
 
+# apply migrations to the deployed database over an SSH tunnel; set WGSLTOY_DB_PASSWORD or enter it when asked
+[group('db')]
+[working-directory('server')]
+migrate-prod:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # the password goes through the environment, not the URL, so it stays out of ps and needs no escaping
+    export PGPASSWORD="${WGSLTOY_DB_PASSWORD:-}"
+    [ -n "$PGPASSWORD" ] || { read -rsp 'wgsltoy database password: ' PGPASSWORD; echo; }
+    # a control socket lets us close exactly this tunnel on exit
+    sock="$(mktemp -u)"
+    ssh -fN -M -S "$sock" -o ExitOnForwardFailure=yes -L 5433:127.0.0.1:5432 {{ deploy_host }}
+    trap 'ssh -S "$sock" -O exit {{ deploy_host }} 2>/dev/null' EXIT
+    db="postgres://wgsltoy@localhost:5433/wgsltoy?sslmode=disable"
+    echo "database version: $(migrate -path migrations -database "$db" version 2>&1)"
+    echo "newest migration: $(ls migrations | tail -1)"
+    read -rp 'Apply pending migrations? [y/N] ' ok
+    [ "$ok" = y ] || { echo 'no migrations applied' >&2; exit 1; }
+    migrate -path migrations -database "$db" up
+
 # regenerate mocks
 [group('codegen')]
 [working-directory('server')]
@@ -143,7 +163,7 @@ deploy: deploy-check test web-build
     rsync -av --delete web/templates web/dist {{ deploy_host }}:/tmp/wgsltoy/web/
     rsync -av deploy/Caddyfile {{ deploy_host }}:/tmp/Caddyfile
     echo "newest migration: $(ls server/migrations | tail -1)"
-    read -rp 'Apply any new migrations now (docs/lightsail-deploy.md step 4). Continue with the swap? [y/N] ' ok
+    read -rp 'Apply any new migrations now (just migrate-prod in another terminal). Continue with the swap? [y/N] ' ok
     [ "$ok" = y ] || { echo 'stopped before the swap; the running version is unchanged' >&2; exit 1; }
     ssh {{ deploy_host }} 'sudo rsync -a --delete /opt/wgsltoy/ /opt/wgsltoy.prev/ \
       && sudo rsync -a --delete /tmp/wgsltoy/ /opt/wgsltoy/ \
