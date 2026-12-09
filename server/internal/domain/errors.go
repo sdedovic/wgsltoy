@@ -5,7 +5,6 @@ import (
 	"fmt"
 )
 
-// Kind is what sort of failure an Error is. The HTTP layer maps it to a status.
 type Kind int
 
 const (
@@ -18,15 +17,14 @@ const (
 	KindRateLimited
 )
 
-// errorJSON is the body of an error response. It matches server.ErrorResponse.
+// errorJSON must match server.ErrorResponse, which documents it in the OpenAPI spec.
 type errorJSON struct {
 	Class   string `json:"errorClass"`
 	Message string `json:"causedBy"`
 	Field   string `json:"field,omitempty"`
 }
 
-// Error is a failure the domain expects. Class and Message are sent to the client; Internal is only
-// logged. Error() includes Internal, so it's for logs, never for responses.
+// Error() includes Internal, which must never be sent, so responses use Message or the JSON instead.
 type Error struct {
 	Kind     Kind
 	Class    string // stable, for clients to switch on
@@ -51,7 +49,6 @@ func (e *Error) Is(target error) bool {
 	return ok && t.Class == e.Class
 }
 
-// WithInternal returns a copy of e carrying detail for the log.
 func (e *Error) WithInternal(format string, args ...any) *Error {
 	c := *e
 	c.Internal = fmt.Sprintf(format, args...)
@@ -62,8 +59,7 @@ func (e *Error) MarshalJSON() ([]byte, error) {
 	return json.Marshal(errorJSON{Class: e.Class, Message: e.Message})
 }
 
-// ValidationError is input that breaks a rule, naming the request field at fault. Field is empty when
-// the input isn't a field, like an id in the path.
+// Field is empty when the input isn't a request field, like an id in the path.
 type ValidationError struct {
 	Field   string
 	Message string

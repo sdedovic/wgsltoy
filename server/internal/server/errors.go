@@ -27,7 +27,6 @@ var ErrBodyTooLarge = RequestError{http.StatusRequestEntityTooLarge, "BODY_TOO_L
 
 var ErrNotAcceptable = RequestError{http.StatusNotAcceptable, "NOT_ACCEPTABLE", "This resource is only available as HTML."}
 
-// ErrorResponse is the body of every error response. Domain errors serialize to it themselves.
 type ErrorResponse struct {
 	Class   string `json:"errorClass"`
 	Message string `json:"causedBy"`
@@ -52,7 +51,6 @@ func ClientError(err error) (status int, message string, ok bool) {
 	return status, message, status < http.StatusInternalServerError
 }
 
-// classify finds the status for err, and the body and message the client is shown in its place.
 func classify(err error) (status int, body any, message string) {
 	var requestError RequestError
 	var validationError domain.ValidationError

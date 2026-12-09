@@ -4,7 +4,6 @@ import * as v from "valibot";
 export class ApiError extends Error {
   readonly status: number;
   readonly errorClass: string;
-  /** The request field at fault, for validation errors. */
   readonly field: string | undefined;
 
   constructor(status: number, errorClass: string, message: string, field?: string) {
