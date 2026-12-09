@@ -19,9 +19,10 @@ const (
 
 // errorJSON must match server.ErrorResponse, which documents it in the OpenAPI spec.
 type errorJSON struct {
-	Class   string `json:"errorClass"`
-	Message string `json:"causedBy"`
-	Field   string `json:"field,omitempty"`
+	Class        string `json:"errorClass"`
+	Message      string `json:"causedBy"`
+	Field        string `json:"field,omitempty"`
+	FieldMessage string `json:"fieldMessage,omitempty"`
 }
 
 // Error() includes Internal, which must never be sent, so responses use Message or the JSON instead.
@@ -59,7 +60,9 @@ func (e *Error) MarshalJSON() ([]byte, error) {
 	return json.Marshal(errorJSON{Class: e.Class, Message: e.Message})
 }
 
-// Field is empty when the input isn't a request field, like an id in the path.
+// Message is a fragment without the field, like "is too long", for showing beside the input; Error()
+// makes it a sentence. Field is empty when the input isn't a request field, like an id in the path, and
+// Message then names what's wrong itself.
 type ValidationError struct {
 	Field   string
 	Message string
@@ -70,11 +73,18 @@ func NewValidationError(field, message string) error {
 }
 
 func (e ValidationError) Error() string {
-	return e.Message
+	if e.Field == "" {
+		return e.Message + "."
+	}
+	return fmt.Sprintf("Field '%s' %s.", e.Field, e.Message)
 }
 
 func (e ValidationError) MarshalJSON() ([]byte, error) {
-	return json.Marshal(errorJSON{Class: "VALIDATION_FAILURE", Message: e.Message, Field: e.Field})
+	body := errorJSON{Class: "VALIDATION_FAILURE", Message: e.Error(), Field: e.Field}
+	if e.Field != "" {
+		body.FieldMessage = e.Message
+	}
+	return json.Marshal(body)
 }
 
 var ErrBadLogin = NewError(KindUnauthorized, "BAD_LOGIN", "Either 'username' or 'password' are incorrect.")

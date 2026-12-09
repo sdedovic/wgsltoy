@@ -18,7 +18,7 @@ func TestWriteError_JSON(t *testing.T) {
 		status int
 		class  string
 	}{
-		{domain.NewValidationError("name", "Field 'name' may not be empty!"), http.StatusUnprocessableEntity, "VALIDATION_FAILURE"},
+		{domain.NewValidationError("name", "may not be empty"), http.StatusUnprocessableEntity, "VALIDATION_FAILURE"},
 		{domain.ErrUsernameTaken, http.StatusConflict, "USERNAME_TAKEN"},
 		{domain.ErrEmailTaken, http.StatusConflict, "EMAIL_TAKEN"},
 		{domain.ErrBadLogin, http.StatusUnauthorized, "BAD_LOGIN"},
@@ -54,11 +54,11 @@ func writeJSONError(err error) *httptest.ResponseRecorder {
 }
 
 func TestWriteError_ValidationNamesField(t *testing.T) {
-	w := writeJSONError(domain.NewValidationError("name", "Field 'name' may not be empty!"))
-	assert.JSONEq(t, `{"errorClass":"VALIDATION_FAILURE","causedBy":"Field 'name' may not be empty!","field":"name"}`, w.Body.String())
+	w := writeJSONError(domain.NewValidationError("name", "may not be empty"))
+	assert.JSONEq(t, `{"errorClass":"VALIDATION_FAILURE","causedBy":"Field 'name' may not be empty.","field":"name","fieldMessage":"may not be empty"}`, w.Body.String())
 
 	w = writeJSONError(domain.ErrEmailTaken)
-	assert.JSONEq(t, `{"errorClass":"EMAIL_TAKEN","causedBy":"Email is already taken!"}`, w.Body.String())
+	assert.JSONEq(t, `{"errorClass":"EMAIL_TAKEN","causedBy":"Email is already taken."}`, w.Body.String())
 }
 
 func TestWriteError_InternalIsNotSent(t *testing.T) {
@@ -80,9 +80,9 @@ func TestWriteError_HTML(t *testing.T) {
 
 	t.Run("validation shows its message", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		WriteError(w, httptest.NewRequest("POST", "/shaders", nil), domain.NewValidationError("name", "Field 'name' may not be empty!"))
+		WriteError(w, httptest.NewRequest("POST", "/shaders", nil), domain.NewValidationError("name", "may not be empty"))
 		assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
-		assert.Contains(t, w.Body.String(), "Field 'name' may not be empty!")
+		assert.Contains(t, w.Body.String(), "Field 'name' may not be empty.")
 	})
 
 	t.Run("server errors hide their cause", func(t *testing.T) {

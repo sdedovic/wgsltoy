@@ -15,7 +15,7 @@ type ShaderID string
 func NewShaderID(s string) (ShaderID, error) {
 	id, err := uuid.Parse(s)
 	if err != nil {
-		return "", NewValidationError("", "Supplied shader id is not valid!")
+		return "", NewValidationError("", "Supplied shader id is not valid")
 	}
 	return ShaderID(id.String()), nil
 }
@@ -43,9 +43,9 @@ func NewVisibility(s string) (Visibility, error) {
 	case VisibilityPrivate, VisibilityUnlisted, VisibilityPublic:
 		return Visibility(s), nil
 	case "":
-		return "", NewValidationError("visibility", "Field 'visibility' may not be empty!")
+		return "", NewValidationError("visibility", "may not be empty")
 	default:
-		return "", NewValidationError("visibility", "Field 'visibility' must be one of 'private', 'unlisted' or 'public'!")
+		return "", NewValidationError("visibility", "must be one of 'private', 'unlisted' or 'public'")
 	}
 }
 
@@ -53,13 +53,13 @@ type ShaderName string
 
 func NewShaderName(s string) (ShaderName, error) {
 	if s == "" {
-		return "", NewValidationError("name", "Field 'name' may not be empty!")
+		return "", NewValidationError("name", "may not be empty")
 	}
 	if utf8.RuneCountInString(s) > 160 {
-		return "", NewValidationError("name", "Field 'name' is too long!")
+		return "", NewValidationError("name", "is too long")
 	}
 	if !displayRegex.MatchString(s) {
-		return "", NewValidationError("name", "Field 'name' contains invalid characters!")
+		return "", NewValidationError("name", "contains invalid characters")
 	}
 	return ShaderName(s), nil
 }
@@ -68,10 +68,10 @@ type ShaderDescription string
 
 func NewShaderDescription(s string) (ShaderDescription, error) {
 	if utf8.RuneCountInString(s) > 480 {
-		return "", NewValidationError("description", "Field 'description' is too long!")
+		return "", NewValidationError("description", "is too long")
 	}
 	if s != "" && !displayMultilineRegex.MatchString(s) {
-		return "", NewValidationError("description", "Field 'description' contains invalid characters!")
+		return "", NewValidationError("description", "contains invalid characters")
 	}
 	return ShaderDescription(s), nil
 }
@@ -83,10 +83,10 @@ const maxShaderContentLength = 65536
 
 func NewShaderContent(s string) (ShaderContent, error) {
 	if utf8.RuneCountInString(s) > maxShaderContentLength {
-		return "", NewValidationError("content", "Field 'content' is too long!")
+		return "", NewValidationError("content", "is too long")
 	}
 	if s != "" && !displayMultilineRegex.MatchString(s) {
-		return "", NewValidationError("content", "Field 'content' contains invalid characters!")
+		return "", NewValidationError("content", "contains invalid characters")
 	}
 	return ShaderContent(s), nil
 }
@@ -96,16 +96,16 @@ type ShaderTags []string
 func NewShaderTags(tags []string) (ShaderTags, error) {
 	for idx, tag := range tags {
 		if tag == "" {
-			return nil, NewValidationError(fmt.Sprintf("tags[%d]", idx), fmt.Sprintf("Field 'tags[%d]' is empty!", idx))
+			return nil, NewValidationError(fmt.Sprintf("tags[%d]", idx), "is empty")
 		}
 		if utf8.RuneCountInString(tag) < 3 {
-			return nil, NewValidationError(fmt.Sprintf("tags[%d]", idx), fmt.Sprintf("Field 'tags[%d]' is too short!", idx))
+			return nil, NewValidationError(fmt.Sprintf("tags[%d]", idx), "is too short")
 		}
 		if utf8.RuneCountInString(tag) > 10 {
-			return nil, NewValidationError(fmt.Sprintf("tags[%d]", idx), fmt.Sprintf("Field 'tags[%d]' is too long!", idx))
+			return nil, NewValidationError(fmt.Sprintf("tags[%d]", idx), "is too long")
 		}
 		if !tagRegex.MatchString(tag) {
-			return nil, NewValidationError(fmt.Sprintf("tags[%d]", idx), fmt.Sprintf("Field 'tags[%d]' contains invalid characters!", idx))
+			return nil, NewValidationError(fmt.Sprintf("tags[%d]", idx), "contains invalid characters")
 		}
 	}
 	return append(ShaderTags{}, tags...), nil

@@ -23,13 +23,13 @@ func TestError_WithInternal(t *testing.T) {
 }
 
 func TestValidationError_JSON(t *testing.T) {
-	body, err := json.Marshal(NewValidationError("email", "Field 'email' is not valid!"))
+	body, err := json.Marshal(NewValidationError("email", "is not valid"))
 	assert.NoError(t, err)
-	assert.JSONEq(t, `{"errorClass":"VALIDATION_FAILURE","causedBy":"Field 'email' is not valid!","field":"email"}`, string(body))
+	assert.JSONEq(t, `{"errorClass":"VALIDATION_FAILURE","causedBy":"Field 'email' is not valid.","field":"email","fieldMessage":"is not valid"}`, string(body))
 
-	body, err = json.Marshal(NewValidationError("", "Supplied shader id is not valid!"))
+	body, err = json.Marshal(NewValidationError("", "Supplied shader id is not valid"))
 	assert.NoError(t, err)
-	assert.JSONEq(t, `{"errorClass":"VALIDATION_FAILURE","causedBy":"Supplied shader id is not valid!"}`, string(body))
+	assert.JSONEq(t, `{"errorClass":"VALIDATION_FAILURE","causedBy":"Supplied shader id is not valid."}`, string(body))
 }
 
 func TestValidationError_IsSentinel(t *testing.T) {

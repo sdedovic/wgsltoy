@@ -14,6 +14,9 @@ components:
         field:
           description: the request field at fault, for validation errors
           type: string
+        fieldMessage:
+          description: what's wrong with the field, without naming it
+          type: string
       type: object
     Gallery:
       properties:

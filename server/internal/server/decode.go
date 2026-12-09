@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+
+	"github.com/sdedovic/wgsltoy/internal/domain"
 )
 
 const maxJSONBody = 1 << 20
@@ -44,8 +46,7 @@ func decodeJSON(r *http.Request, v any) error {
 		return ErrBodyTooLarge
 	case errors.As(err, &typeErr):
 		// well-formed, but a value of the wrong type, which is a validation failure like any other
-		return RequestError{http.StatusUnprocessableEntity, "VALIDATION_FAILURE",
-			fmt.Sprintf("Field '%s' must be of type %s!", typeErr.Field, jsonTypeName(typeErr.Type))}
+		return domain.NewValidationError(typeErr.Field, "must be of type "+jsonTypeName(typeErr.Type))
 	case errors.Is(err, io.EOF):
 		return RequestError{http.StatusBadRequest, "JSON_PARSING_FAILURE", "Request body is empty."}
 	default:

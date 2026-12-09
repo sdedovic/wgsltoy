@@ -28,12 +28,13 @@ var ErrBodyTooLarge = RequestError{http.StatusRequestEntityTooLarge, "BODY_TOO_L
 var ErrNotAcceptable = RequestError{http.StatusNotAcceptable, "NOT_ACCEPTABLE", "This resource is only available as HTML."}
 
 type ErrorResponse struct {
-	Class   string `json:"errorClass"`
-	Message string `json:"causedBy"`
-	Field   string `json:"field,omitempty"` // the request field at fault, for validation errors
+	Class        string `json:"errorClass"`
+	Message      string `json:"causedBy"`
+	Field        string `json:"field,omitempty"`        // the request field at fault, for validation errors
+	FieldMessage string `json:"fieldMessage,omitempty"` // what's wrong with the field, without naming it
 } // @name Error
 
-var errUnexpected = ErrorResponse{"UNKNOWN", "An unexpected error occurred!", ""}
+var errUnexpected = ErrorResponse{Class: "UNKNOWN", Message: "An unexpected error occurred."}
 
 var statusByKind = map[domain.Kind]int{
 	domain.KindInternal:     http.StatusInternalServerError,
@@ -57,9 +58,9 @@ func classify(err error) (status int, body any, message string) {
 	var domainError *domain.Error
 	switch {
 	case errors.As(err, &requestError):
-		return requestError.Status, ErrorResponse{requestError.Class, requestError.Message, ""}, requestError.Message
+		return requestError.Status, ErrorResponse{Class: requestError.Class, Message: requestError.Message}, requestError.Message
 	case errors.As(err, &validationError):
-		return http.StatusUnprocessableEntity, validationError, validationError.Message
+		return http.StatusUnprocessableEntity, validationError, validationError.Error()
 	case errors.As(err, &domainError):
 		status, ok := statusByKind[domainError.Kind]
 		if ok && status < http.StatusInternalServerError {
