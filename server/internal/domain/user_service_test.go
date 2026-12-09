@@ -185,3 +185,15 @@ func TestUserService_Update_SameEmailSendsNothing(t *testing.T) {
 	_, err := s.Update(signedIn(user), UpdateUserCommand{Username: "renamed", Email: string(user.Email), Visibility: "public"})
 	assert.NoError(t, err)
 }
+
+func TestUserService_Update_EmailCasingSendsNothing(t *testing.T) {
+	// no Issue or Send expected
+	ctrl := gomock.NewController(t)
+	repo := NewMockUserRepository(ctrl)
+	repo.EXPECT().Save(gomock.Any(), gomock.Any()).Return(nil)
+
+	s := NewUserService(repo, NewMockShaderRepository(ctrl), passthroughTx(ctrl), NewMockPasswordHasher(ctrl), "", NewMockVerificationService(ctrl))
+	updated, err := s.Update(signedIn(pendingUser()), UpdateUserCommand{Username: "someone", Email: "SomeOne@wgsltoy.com", Visibility: "public"})
+	assert.NoError(t, err)
+	assert.Equal(t, Email("SomeOne@wgsltoy.com"), updated.Email)
+}

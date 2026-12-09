@@ -108,7 +108,7 @@ func (s *verificationService) Confirm(ctx context.Context, token string) error {
 		now := time.Now()
 		if !verification.IsUsableFor(user, now) {
 			// a second click on a used link for the same address
-			if user.EmailVerification == EmailVerificationCompleted && verification.Email == user.Email {
+			if user.EmailVerification == EmailVerificationCompleted && verification.Email.Equal(user.Email) {
 				return ErrAlreadyVerified
 			}
 			return ErrVerificationInvalid

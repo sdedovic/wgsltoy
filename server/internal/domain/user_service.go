@@ -150,7 +150,7 @@ func (s *userService) Update(ctx context.Context, cmd UpdateUserCommand) (User, 
 
 	now := time.Now()
 	user := principal.User
-	emailChanged := user.Email != email
+	emailChanged := !user.Email.Equal(email)
 	user.Apply(UserChanges{
 		Username:   username,
 		Email:      email,

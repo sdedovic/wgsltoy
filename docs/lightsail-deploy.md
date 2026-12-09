@@ -26,6 +26,8 @@ rsync -av deploy/Caddyfile wgsltoy-staging:/tmp/Caddyfile
 `--delete` drops files from earlier deploys, such as old hashed assets in `web/dist`.
 
 ## 4. Migrate, if there are new migrations
+`just migrate-prod` does this step: it opens the tunnel, shows both versions, and asks before applying. By hand:
+
 Open the tunnel, then compare the database's version with the newest file in `server/migrations`:
 ```bash
 ssh -fN -o ExitOnForwardFailure=yes -L 5433:127.0.0.1:5432 wgsltoy-staging
