@@ -66,5 +66,5 @@ func HashVerificationToken(token string) []byte {
 // IsUsableFor is whether the verification can still verify the user's current email. A link sent to an
 // address the user has since changed can't.
 func (v VerificationToken) IsUsableFor(user User, now time.Time) bool {
-	return v.ConsumedAt == nil && now.Before(v.ExpiresAt) && v.UserID == user.ID && v.Email == user.Email
+	return v.ConsumedAt == nil && now.Before(v.ExpiresAt) && v.UserID == user.ID && v.Email.Equal(user.Email)
 }

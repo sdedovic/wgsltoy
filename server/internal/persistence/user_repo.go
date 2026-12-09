@@ -92,7 +92,8 @@ func (r *userRepository) FindByUsername(ctx context.Context, username domain.Use
 	defer cancel()
 
 	sql, args, err := psql.Select(userColumns...).From("users").
-		Where(squirrel.Eq{"username": string(username)}).
+		// matches the unique_username index, so any casing finds the user
+		Where(squirrel.Expr("lower(username) = lower(?)", string(username))).
 		ToSql()
 	if err != nil {
 		return domain.User{}, fmt.Errorf("failed building sql caused by: %w", err)

@@ -78,14 +78,28 @@ var ErrEmailTaken = NewValidationError("Email is already taken!")
 
 type Email string
 
+// the longest address SMTP allows
+const MaxEmailBytes = 254
+
 func NewEmail(s string) (Email, error) {
+	s = strings.TrimSpace(s)
 	if len(s) == 0 {
 		return "", NewValidationError("Field 'email' is required!")
 	}
-	if _, err := mail.ParseAddress(s); err != nil {
+	addr, err := mail.ParseAddress(s)
+	// a display name, comment or angle brackets parse, but aren't a bare address
+	if err != nil || addr.Address != s || len(s) > MaxEmailBytes {
+		return "", NewValidationError("Field 'email' is not valid!")
+	}
+	if domain := s[strings.LastIndex(s, "@")+1:]; !strings.Contains(domain, ".") {
 		return "", NewValidationError("Field 'email' is not valid!")
 	}
 	return Email(s), nil
+}
+
+// Equal ignores case, since emails are unique ignoring case.
+func (e Email) Equal(other Email) bool {
+	return strings.EqualFold(string(e), string(other))
 }
 
 type EmailVerification string
@@ -152,10 +166,11 @@ type UserChanges struct {
 
 func (u *User) Apply(changes UserChanges, updatedAt time.Time) {
 	u.Username = changes.Username
-	if changes.Email != u.Email {
-		u.Email = changes.Email
+	// a casing change is the same address, so it stays verified
+	if !changes.Email.Equal(u.Email) {
 		u.EmailVerification = EmailVerificationPending
 	}
+	u.Email = changes.Email
 	u.Visibility = changes.Visibility
 	u.UpdatedAt = updatedAt
 }

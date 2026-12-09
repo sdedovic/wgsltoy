@@ -50,6 +50,10 @@ func TestVerificationToken_IsUsableFor(t *testing.T) {
 	changed.Email = "elsewhere@wgsltoy.com"
 	assert.False(t, v.IsUsableFor(changed, now), "sent to an old email")
 
+	recased := user
+	recased.Email = "SomeOne@wgsltoy.com"
+	assert.True(t, v.IsUsableFor(recased, now), "same email, other casing")
+
 	consumed := v
 	consumed.ConsumedAt = &now
 	assert.False(t, consumed.IsUsableFor(user, now), "used")
