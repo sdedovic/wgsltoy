@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/sdedovic/wgsltoy/internal/domain"
 )
 
 type decodeTarget struct {
@@ -77,4 +79,10 @@ func TestDecode_Errors(t *testing.T) {
 			assert.Equal(t, tc.status, status)
 		})
 	}
+}
+
+func TestDecode_WrongTypeNamesField(t *testing.T) {
+	var got decodeTarget
+	err := Decode(request("application/json", `{"tags":"b"}`), &got)
+	assert.Equal(t, domain.NewValidationError("tags", "must be of type array"), err)
 }

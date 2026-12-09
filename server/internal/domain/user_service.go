@@ -24,7 +24,7 @@ func NewShaderDisposition(s string) (ShaderDisposition, error) {
 	case "":
 		return ShaderDispositionDefault, nil
 	default:
-		return "", NewValidationError("Field 'shaderDisposition' must be one of 'default', 'remove_all', or 'donate_all'!")
+		return "", NewValidationError("shaderDisposition", "must be one of 'default', 'remove_all', or 'donate_all'")
 	}
 }
 

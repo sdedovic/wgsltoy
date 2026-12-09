@@ -89,7 +89,7 @@ func (s *verificationService) Request(ctx context.Context) error {
 
 func (s *verificationService) Confirm(ctx context.Context, token string) error {
 	if len(token) == 0 {
-		return NewValidationError("Field 'token' is required!")
+		return NewValidationError("token", "is required")
 	}
 
 	return s.tx.InTransaction(ctx, func(ctx context.Context) error {
