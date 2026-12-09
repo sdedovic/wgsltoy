@@ -51,10 +51,10 @@ func (s *authService) Authenticate(ctx context.Context, sessionID string) (Princ
 
 func (s *authService) Login(ctx context.Context, username string, password string) (Session, error) {
 	if len(username) == 0 {
-		return Session{}, NewValidationError("Field 'username' is required!")
+		return Session{}, NewValidationError("username", "Field 'username' is required!")
 	}
 	if len(password) == 0 {
-		return Session{}, NewValidationError("Field 'password' is required!")
+		return Session{}, NewValidationError("password", "Field 'password' is required!")
 	}
 	if len(password) > MaxPasswordBytes {
 		return Session{}, ErrBadLogin

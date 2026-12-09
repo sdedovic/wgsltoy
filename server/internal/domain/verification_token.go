@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"errors"
 	"time"
 )
 
@@ -21,11 +20,11 @@ const (
 	verificationRetention = 24 * time.Hour
 )
 
-var ErrVerificationInvalid = errors.New("verification link is invalid or expired")
+var ErrVerificationInvalid = NewError(KindInvalid, "INVALID_TOKEN", "This link is invalid or has expired.")
 
-var ErrAlreadyVerified = errors.New("email is already verified")
+var ErrAlreadyVerified = NewError(KindConflict, "ALREADY_VERIFIED", "This email is already verified.")
 
-var ErrTooManyVerifications = errors.New("too many verification emails")
+var ErrTooManyVerifications = NewError(KindRateLimited, "TOO_MANY_REQUESTS", "Too many verification emails, try again later.")
 
 // VerificationLink is the URL a verification email links to, carrying the raw token.
 type VerificationLink func(token string) string

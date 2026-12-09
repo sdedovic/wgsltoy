@@ -11,6 +11,9 @@ components:
           type: string
         errorClass:
           type: string
+        field:
+          description: the request field at fault, for validation errors
+          type: string
       type: object
     Gallery:
       properties:

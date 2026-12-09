@@ -163,7 +163,7 @@ func TestHTTP_Auth(t *testing.T) {
 		{name: "taken username shows the form again", request: request{method: "POST", path: "/register", body: "username=someone"},
 			given: register(domain.ErrUsernameTaken), status: http.StatusConflict},
 		{name: "invalid fields from the API", request: request{method: "POST", path: "/register", api: true},
-			given: register(domain.NewValidationError("bad")), status: http.StatusUnprocessableEntity},
+			given: register(domain.NewValidationError("username", "bad")), status: http.StatusUnprocessableEntity},
 	})
 }
 

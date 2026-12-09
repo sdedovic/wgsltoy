@@ -17,7 +17,7 @@ type UserID string
 func NewUserID(s string) (UserID, error) {
 	id, err := uuid.Parse(s)
 	if err != nil {
-		return "", NewValidationError("Supplied user id is not valid!")
+		return "", NewValidationError("", "Supplied user id is not valid!")
 	}
 	return UserID(id.String()), nil
 }
@@ -42,11 +42,11 @@ var usernameBlacklist = []string{
 }
 
 // separate from other validation errors, so attempts can be logged
-var ErrUsernameBanned = NewValidationError("Supplied username is not permitted!")
+var ErrUsernameBanned = NewValidationError("username", "Supplied username is not permitted!")
 
-var ErrUsernameTaken = NewValidationError("Username is already taken!")
+var ErrUsernameTaken = NewError(KindConflict, "USERNAME_TAKEN", "Username is already taken!")
 
-var ErrBadInviteCode = NewValidationError("Supplied invite code is not valid!")
+var ErrBadInviteCode = NewValidationError("inviteCode", "Supplied invite code is not valid!")
 
 // InviteCode is the code needed to register. Empty means registration is open.
 type InviteCode string
@@ -59,10 +59,10 @@ type Username string
 
 func NewUsername(s string) (Username, error) {
 	if len(s) == 0 {
-		return "", NewValidationError("Field 'username' is required!")
+		return "", NewValidationError("username", "Field 'username' is required!")
 	}
 	if !usernameRegex.MatchString(s) {
-		return "", NewValidationError("Supplied username is not valid!")
+		return "", NewValidationError("username", "Supplied username is not valid!")
 	}
 	for _, element := range usernameBlacklist {
 		if strings.EqualFold(s, element) {
@@ -74,7 +74,7 @@ func NewUsername(s string) (Username, error) {
 
 //==== Email ====\\
 
-var ErrEmailTaken = NewValidationError("Email is already taken!")
+var ErrEmailTaken = NewError(KindConflict, "EMAIL_TAKEN", "Email is already taken!")
 
 type Email string
 
@@ -84,21 +84,21 @@ const MaxEmailBytes = 254
 func NewEmail(s string) (Email, error) {
 	s = strings.TrimSpace(s)
 	if len(s) == 0 {
-		return "", NewValidationError("Field 'email' is required!")
+		return "", NewValidationError("email", "Field 'email' is required!")
 	}
 	addr, err := mail.ParseAddress(s)
 	// a display name, comment or angle brackets parse, but aren't a bare address
 	if err != nil || addr.Address != s || len(s) > MaxEmailBytes {
-		return "", NewValidationError("Field 'email' is not valid!")
+		return "", NewValidationError("email", "Field 'email' is not valid!")
 	}
 	if domain := s[strings.LastIndex(s, "@")+1:]; !strings.Contains(domain, ".") {
-		return "", NewValidationError("Field 'email' is not valid!")
+		return "", NewValidationError("email", "Field 'email' is not valid!")
 	}
 	// ASCII only: Unicode lookalikes would pass as distinct accounts, and Go's case folding
 	// would disagree with Postgres lower(). International domains still work as punycode.
 	for i := range len(s) {
 		if s[i] >= utf8.RuneSelf {
-			return "", NewValidationError("Field 'email' is not valid!")
+			return "", NewValidationError("email", "Field 'email' is not valid!")
 		}
 	}
 	return Email(s), nil
@@ -127,13 +127,13 @@ const MaxPasswordBytes = 1024
 // Login doesn't use this, so tightening the policy doesn't lock out existing users.
 func NewPassword(s string) (Password, error) {
 	if len(s) == 0 {
-		return "", NewValidationError("Field 'password' is required!")
+		return "", NewValidationError("password", "Field 'password' is required!")
 	}
 	if utf8.RuneCountInString(s) < 10 {
-		return "", NewValidationError("Supplied password is too short!")
+		return "", NewValidationError("password", "Supplied password is too short!")
 	}
 	if len(s) > MaxPasswordBytes {
-		return "", NewValidationError("Supplied password is too long!")
+		return "", NewValidationError("password", "Supplied password is too long!")
 	}
 	return Password(s), nil
 }
@@ -146,9 +146,9 @@ func NewUserVisibility(s string) (Visibility, error) {
 	case VisibilityPrivate, VisibilityPublic:
 		return Visibility(s), nil
 	case "":
-		return "", NewValidationError("Field 'visibility' may not be empty!")
+		return "", NewValidationError("visibility", "Field 'visibility' may not be empty!")
 	default:
-		return "", NewValidationError("Field 'visibility' must be one of 'private' or 'public'!")
+		return "", NewValidationError("visibility", "Field 'visibility' must be one of 'private' or 'public'!")
 	}
 }
 
