@@ -94,10 +94,18 @@ func NewEmail(s string) (Email, error) {
 	if domain := s[strings.LastIndex(s, "@")+1:]; !strings.Contains(domain, ".") {
 		return "", NewValidationError("Field 'email' is not valid!")
 	}
+	// ASCII only: Unicode lookalikes would pass as distinct accounts, and Go's case folding
+	// would disagree with Postgres lower(). International domains still work as punycode.
+	for i := range len(s) {
+		if s[i] >= utf8.RuneSelf {
+			return "", NewValidationError("Field 'email' is not valid!")
+		}
+	}
 	return Email(s), nil
 }
 
-// Equal ignores case, since emails are unique ignoring case.
+// Equal ignores case, since emails are unique ignoring case. Emails are ASCII, so this
+// agrees with the lower(email) unique index.
 func (e Email) Equal(other Email) bool {
 	return strings.EqualFold(string(e), string(other))
 }

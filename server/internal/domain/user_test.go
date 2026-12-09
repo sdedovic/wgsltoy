@@ -20,6 +20,9 @@ func TestNewEmail(t *testing.T) {
 		"<foo@wgsltoy.com>",
 		"foo@wgsltoy.com (note)",
 		"foo@localhost",
+		"josé@wgsltoy.com",
+		"ſam@wgsltoy.com",
+		"foo@münchen.de",
 		strings.Repeat("a", MaxEmailBytes) + "@wgsltoy.com",
 	}
 	for _, s := range invalid {
